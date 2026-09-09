@@ -220,7 +220,7 @@ function updateDeviceMeta() {
   const d = state.devices.find((x) => x.serial === state.activeSerial);
   const link = d && isWirelessSerial(d.serial) ? " · Wi-Fi" : "";
   const meta = $("#deviceMeta");
-  meta.textContent = d ? `Android ${d.androidVersion || "?"} · API ${d.sdk || "?"} · ${d.serial}${link}` : "";
+  meta.textContent = d ? `Android ${d.androidVersion || "?"} · ${d.serial}${link}` : "";
   // The model no longer shows in the dropdown once the device is named, and the
   // top bar has no room for it — so it lives in the tooltip.
   meta.title = d && d.model ? d.model : "";
