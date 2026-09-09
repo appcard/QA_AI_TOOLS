@@ -33,6 +33,7 @@ body {
 .brand { font-weight: 700; letter-spacing: .5px; }
 .brand span { color: var(--accent); }
 .device-bar { display: flex; align-items: center; gap: 8px; }
+.topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .device-bar label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
 .device-meta { color: var(--muted); font-size: 12px; font-family: var(--mono); }
 select, input, textarea {

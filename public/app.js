@@ -4464,9 +4464,9 @@ function init() {
   $("#logsAutoscroll").onchange = (e) => { state.logs.autoscroll = e.target.checked; };
   $("#logsMiniWatch").onchange = (e) => { if (state.logs.streaming) setMiniWatch(e.target.checked); };
   $("#screenshotBtn").onclick = captureScreens;
-  // Device naming and wireless pairing now live in the Settings tab (one place
-  // instead of two topbar popups) — these buttons just take you there.
-  $("#wirelessBtn").onclick = () => switchView("settings");
+  // Device naming lives in the Settings tab now (one place instead of a
+  // topbar popup) — this button just takes you there. Wireless pairing has
+  // no topbar shortcut anymore; it's Settings-tab-only (see openSettings()).
   $("#renameDevice").onclick = () => {
     if (!state.activeSerial) return toast("Connect a device first", true);
     settingsFocusSerial = state.activeSerial;
