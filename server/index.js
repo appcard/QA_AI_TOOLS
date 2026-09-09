@@ -1511,17 +1511,10 @@ async function executeRun(run, flows, serial, target = "ntr") {
   if (liveLog) {
     try { await startLogcat(liveLog.serial, liveLog.pkg); } catch { /* non-fatal */ }
   }
-  // Android 12 terminals accumulate app cache in a way that leaks between tests;
-  // Android 5 units don't show this, so the per-test reset only applies to 12.
-  // Checked once up front (the OS version doesn't change mid-run) rather than
-  // re-reading it after every item.
-  let clearCacheAfterEachTest = false;
-  if (target === "ntr") {
-    try {
-      const ver = await adb.androidVersion(serial);
-      clearCacheAfterEachTest = String(ver || "").trim().startsWith("12");
-    } catch { /* couldn't read the OS version — skip the workaround rather than fail the run */ }
-  }
+  // Clear the tested app's data/cache and relaunch it after every test, not just
+  // at the end of the whole run — a leftover session between tests is what leaves
+  // the mini screen showing "JBRAIN NOT CONNECTED" on the next one.
+  const clearCacheAfterEachTest = target === "ntr";
   try {
 
   // Resolve reusable screen definitions once for expectScreen assertions.
@@ -1596,13 +1589,13 @@ async function executeRun(run, flows, serial, target = "ntr") {
     if (result.status === "failed") anyFailed = true;
     emit(run, "item-end", { index: idx, status: result.status, error: result.error || null });
 
-    // Reset the app between tests on Android 12 terminals (see clearCacheAfterEachTest
-    // above). Best-effort: a failure here shouldn't take down the rest of the run.
+    // Reset the app between tests (see clearCacheAfterEachTest above). Best-effort:
+    // a failure here shouldn't take down the rest of the run.
     if (clearCacheAfterEachTest && flow.appId) {
       try {
         emit(run, "log", {
           itemIndex: idx, index: -1,
-          message: `Android 12 device — clearing ${flow.appId} cache and reopening it`,
+          message: `Clearing ${flow.appId} cache and reopening it`,
         });
         await driver.clearData(flow.appId);
         await driver.launch(flow.appId);
