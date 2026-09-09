@@ -1595,12 +1595,12 @@ async function executeRun(run, flows, serial, target = "ntr") {
       try {
         emit(run, "log", {
           itemIndex: idx, index: -1,
-          message: `Clearing ${flow.appId} cache and reopening it`,
+          message: `Clearing ${flow.appId} data and cache, then reopening it`,
         });
-        await driver.clearData(flow.appId);
+        await driver.clearData(flow.appId); // pm clear wipes both data and cache in one call
         await driver.launch(flow.appId);
       } catch (e) {
-        emit(run, "log", { itemIndex: idx, index: -1, message: `Post-test cache clear/reopen failed: ${e.message}` });
+        emit(run, "log", { itemIndex: idx, index: -1, message: `Post-test data/cache clear or reopen failed: ${e.message}` });
       }
     }
   }
