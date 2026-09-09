@@ -1584,6 +1584,9 @@ async function openScreens() {
   renderSectionsList();
   renderScreensGallery();
   renderScreenEditor(null);
+  // Now that the view has a layout, re-clamp the columns: widths restored while it
+  // was hidden could be wider than this window allows.
+  clampScreensColWidths();
 }
 function renderSectionsList() {
   const ul = $("#sectionsList");
@@ -4226,6 +4229,119 @@ function setupRunAsideResizer() {
   window.addEventListener("resize", () => setRunAsideWidth(aside.getBoundingClientRect().width));
 }
 
+// ---- screens view column resizing ----
+// Sections (left) and the screen editor (right) are fixed-width columns; the
+// gallery in the middle is flex:1 and fills whatever space is left, so resizing
+// either side column implicitly resizes the middle pane too.
+const SECTIONS_W_KEY = "ntr.sectionsSideWidth";
+const SECTIONS_W_DEFAULT = 200;
+const SECTIONS_W_MIN = 160;
+const SCREEN_EDIT_W_KEY = "ntr.screenEditColWidth";
+const SCREEN_EDIT_W_DEFAULT = 380;
+const SCREEN_EDIT_W_MIN = 280;
+const SCREENS_MAIN_W_MIN = 320; // never let the gallery be squeezed away entirely
+
+function setSectionsSideWidth(px) {
+  const aside = $("#view-screens .sections-side");
+  const view = $("#view-screens");
+  if (!aside || !view) return;
+  const leftBarW = $("#sectionsResizer")?.offsetWidth || 0;
+  const rightBarW = $("#screenEditResizer")?.offsetWidth || 0;
+  const editW = $("#screenEditCol")?.getBoundingClientRect().width || 0;
+  // Until its tab is opened the view is display:none, so there is nothing to measure
+  // against: apply the asked-for width as-is and don't store it, or restoring a saved
+  // width at startup would clamp it to the minimum and overwrite what was saved.
+  // switchView re-clamps once the view is actually laid out.
+  const laidOut = view.clientWidth > 0;
+  const max = laidOut
+    ? Math.max(SECTIONS_W_MIN, view.clientWidth - editW - SCREENS_MAIN_W_MIN - leftBarW - rightBarW)
+    : Infinity;
+  const w = Math.round(Math.min(Math.max(px, SECTIONS_W_MIN), max));
+  aside.style.flex = `0 0 ${w}px`;
+  aside.style.width = `${w}px`;
+  if (!laidOut) return;
+  try { localStorage.setItem(SECTIONS_W_KEY, String(w)); } catch { /* private mode */ }
+}
+
+function setScreenEditColWidth(px) {
+  const col = $("#screenEditCol");
+  const view = $("#view-screens");
+  if (!col || !view) return;
+  const leftBarW = $("#sectionsResizer")?.offsetWidth || 0;
+  const rightBarW = $("#screenEditResizer")?.offsetWidth || 0;
+  const sideW = $("#view-screens .sections-side")?.getBoundingClientRect().width || 0;
+  const laidOut = view.clientWidth > 0;
+  const max = laidOut
+    ? Math.max(SCREEN_EDIT_W_MIN, view.clientWidth - sideW - SCREENS_MAIN_W_MIN - leftBarW - rightBarW)
+    : Infinity;
+  const w = Math.round(Math.min(Math.max(px, SCREEN_EDIT_W_MIN), max));
+  col.style.flex = `0 0 ${w}px`;
+  col.style.width = `${w}px`;
+  if (!laidOut) return;
+  try { localStorage.setItem(SCREEN_EDIT_W_KEY, String(w)); } catch { /* private mode */ }
+}
+
+// Re-apply the current widths so they are re-clamped against the space actually available.
+function clampScreensColWidths() {
+  const side = $("#view-screens .sections-side");
+  const col = $("#screenEditCol");
+  if (side) setSectionsSideWidth(side.getBoundingClientRect().width);
+  if (col) setScreenEditColWidth(col.getBoundingClientRect().width);
+}
+
+function setupScreensResizers() {
+  const leftBar = $("#sectionsResizer");
+  const side = $("#view-screens .sections-side");
+  if (leftBar && side) {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(SECTIONS_W_KEY)); } catch { /* storage blocked */ }
+    if (saved) setSectionsSideWidth(saved);
+    // Width is measured from the left edge: the column grows as you drag right.
+    const onMove = (e) => setSectionsSideWidth(e.clientX - side.getBoundingClientRect().left);
+    const onUp = () => {
+      leftBar.classList.remove("dragging");
+      document.body.classList.remove("col-resizing");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    leftBar.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); // don't start a text selection
+      leftBar.classList.add("dragging");
+      document.body.classList.add("col-resizing");
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+    leftBar.addEventListener("dblclick", () => setSectionsSideWidth(SECTIONS_W_DEFAULT));
+  }
+
+  const rightBar = $("#screenEditResizer");
+  const col = $("#screenEditCol");
+  if (rightBar && col) {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(SCREEN_EDIT_W_KEY)); } catch { /* storage blocked */ }
+    if (saved) setScreenEditColWidth(saved);
+    // Width is measured from the right edge: the column grows as you drag left.
+    const onMove = (e) => setScreenEditColWidth(col.getBoundingClientRect().right - e.clientX);
+    const onUp = () => {
+      rightBar.classList.remove("dragging");
+      document.body.classList.remove("col-resizing");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    rightBar.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); // don't start a text selection
+      rightBar.classList.add("dragging");
+      document.body.classList.add("col-resizing");
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+    rightBar.addEventListener("dblclick", () => setScreenEditColWidth(SCREEN_EDIT_W_DEFAULT));
+  }
+
+  // A narrower window can leave a column wider than the max allows — re-clamp them.
+  window.addEventListener("resize", clampScreensColWidths);
+}
+
 function clearSession() {
   state.session = { exchanges: [], byTid: new Map(), expanded: state.session?.expanded || new Set() };
   renderSession();
@@ -4447,6 +4563,7 @@ function init() {
   };
   setupSessionResizer();
   setupRunAsideResizer();
+  setupScreensResizers();
   $("#sessionFetchAll").onclick = fetchAllTruncated;
   $("#deviceReloadConfig").onclick = reloadDeviceConfig;
   $("#logsLoadBuffer").onclick = loadBuffer;
