@@ -724,7 +724,9 @@ function flowNode(flow, depth) {
 function toggleFolder(id) {
   if (state.expandedFolders.has(id)) state.expandedFolders.delete(id);
   else state.expandedFolders.add(id);
+  // Expand state is shared between the Flows tree and the Run picker — keep both in sync.
   renderFlowList();
+  renderRunFlowList();
 }
 
 // ---------- Drag & drop ----------
@@ -1963,7 +1965,7 @@ function renderRunFlowList() {
   const renderInto = (parentId, depth) => {
     for (const folder of childFolders(parentId)) {
       ul.appendChild(runFolderHeader(folder, depth));
-      renderInto(folder.id, depth + 1);
+      if (state.expandedFolders.has(folder.id)) renderInto(folder.id, depth + 1);
     }
     for (const flow of folderFlows(parentId)) ul.appendChild(runFlowItem(flow, depth));
   };
@@ -1984,8 +1986,13 @@ function runFolderHeader(folder, depth) {
     else ids.forEach((id) => state.runFlowSelection.delete(id));
     renderRunFlowList();
   };
+  const expanded = state.expandedFolders.has(folder.id);
+  const caret = el("span", "caret", expanded ? "▾" : "▸");
   const label = el("label", null, `📁 ${folder.name} <span style="color:var(--muted)">(${ids.length})</span>`);
-  li.append(cb, label);
+  const toggle = (e) => { e.preventDefault(); toggleFolder(folder.id); };
+  caret.onclick = toggle;
+  label.onclick = toggle;
+  li.append(cb, caret, label);
   return li;
 }
 function runFlowItem(flow, depth) {

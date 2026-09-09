@@ -215,6 +215,7 @@ main { flex: 1; overflow: hidden; min-width: 0; }
 .run-select ul li input[type="checkbox"] { margin-top: 2px; flex-shrink: 0; }
 .run-flow-item label { flex: 1; cursor: pointer; overflow-wrap: anywhere; word-break: break-word; }
 .run-folder label { flex: 1; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
+.run-folder .caret { width: 12px; text-align: center; color: var(--muted); font-size: 10px; flex-shrink: 0; cursor: pointer; margin-top: 3px; }
 .run-select .folder-empty { color: var(--muted); font-size: 12px; font-style: italic; padding: 8px 10px; }
 .item-card { border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px; overflow: hidden; }
 .item-card-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--panel); }
