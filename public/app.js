@@ -4403,7 +4403,6 @@ function init() {
     updateDeviceMeta();
     if (state.logs.streaming) startLogs(); // re-point the live stream at the newly selected device
   };
-  $("#refreshDevices").onclick = loadDevices;
   $("#restartApp").onclick = restartApp;
   $("#newFlow").onclick = newFlow;
   $("#newFolder").onclick = () => openFolderModal(null);
