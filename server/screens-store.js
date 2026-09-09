@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSafeId, slug } from "./safe-id.js";
+import { validateScreen } from "./flow-validate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FLOWS_DIR = path.join(__dirname, "..", "flows");
@@ -51,9 +52,16 @@ export async function listScreens() {
 export async function saveScreen(input) {
   const list = await readAll();
   const now = new Date().toISOString();
-  const name = String(input.name || "").trim() || "New screen";
-  const section = String(input.section || "").trim();
-  const match = cleanMatch(input.match);
+  const name = String((input || {}).name || "").trim() || "New screen";
+  const section = String((input || {}).section || "").trim();
+  const match = cleanMatch((input || {}).match);
+  const { ok, errors } = validateScreen({ ...(input || {}), name, section, match });
+  if (!ok) {
+    const err = new Error("Invalid screen: " + errors.slice(0, 8).join("; "));
+    err.status = 400;
+    err.details = errors;
+    throw err;
+  }
 
   if (input.id) {
     input.id = assertSafeId(input.id, "screen id");

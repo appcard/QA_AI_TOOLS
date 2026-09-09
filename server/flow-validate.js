@@ -98,3 +98,36 @@ export function validateFlow(flow) {
   }
   return { ok: errors.length === 0, errors };
 }
+
+
+const MATCH_BY = new Set(["text", "id", "desc"]);
+
+function checkMatch(m, path, errors) {
+  if (!m || typeof m !== "object") {
+    errors.push(path + ": match entry must be an object");
+    return;
+  }
+  if (!MATCH_BY.has(m.by)) errors.push(path + ': by must be "text"|"id"|"desc"');
+  if (m.value == null || String(m.value).trim() === "") errors.push(path + ": value is required");
+}
+
+/** @returns {{ ok: boolean, errors: string[] }} */
+export function validateScreen(screen) {
+  const errors = [];
+  if (!screen || typeof screen !== "object" || Array.isArray(screen)) {
+    return { ok: false, errors: ["screen must be an object"] };
+  }
+  if (!String(screen.name || "").trim()) errors.push("name is required");
+  if (screen.id != null && String(screen.id).trim()) {
+    // id format checked by assertSafeId on write; here only type
+    if (typeof screen.id !== "string") errors.push("id must be a string");
+  }
+  if (screen.section != null && typeof screen.section !== "string") {
+    errors.push("section must be a string");
+  }
+  if (screen.match != null) {
+    if (!Array.isArray(screen.match)) errors.push("match must be an array");
+    else screen.match.forEach((m, i) => checkMatch(m, "match[" + i + "]", errors));
+  }
+  return { ok: errors.length === 0, errors };
+}

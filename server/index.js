@@ -692,14 +692,14 @@ app.post("/api/screens", async (req, res) => {
   try {
     res.json(await screensStore.saveScreen(req.body || {}));
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message, details: e.details });
   }
 });
 app.put("/api/screens/:id", async (req, res) => {
   try {
     res.json(await screensStore.saveScreen({ ...(req.body || {}), id: req.params.id }));
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message, details: e.details });
   }
 });
 app.delete("/api/screens/:id", async (req, res) => {

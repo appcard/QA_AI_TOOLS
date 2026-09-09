@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { validateFlow } from "../server/flow-validate.js";
+import { validateFlow, validateScreen } from "../server/flow-validate.js";
 
 describe("validateFlow", () => {
   it("accepts a minimal valid flow", () => {
@@ -19,5 +19,29 @@ describe("validateFlow", () => {
     });
     assert.equal(r.ok, false);
     assert.ok(r.errors.some((e) => /unknown step type/.test(e)));
+  });
+});
+
+
+describe("validateScreen", () => {
+  it("accepts a screen with id match", () => {
+    const r = validateScreen({
+      name: "Keypad",
+      match: [{ by: "id", value: "view_welcome_keypad" }],
+    });
+    assert.equal(r.ok, true);
+  });
+
+  it("rejects bad match.by", () => {
+    const r = validateScreen({
+      name: "X",
+      match: [{ by: "xpath", value: "//foo" }],
+    });
+    assert.equal(r.ok, false);
+  });
+
+  it("rejects empty name", () => {
+    const r = validateScreen({ name: "  ", match: [] });
+    assert.equal(r.ok, false);
   });
 });
