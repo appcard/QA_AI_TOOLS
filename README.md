@@ -45,6 +45,10 @@ can hot-swap terminals and it picks up the new one automatically.
   **Session data** panel reconstructs the backend payloads from the app's own HTTP logging —
   which needs `http_logs_enabled` on the terminal's AWS IoT shadow; without it the panel says so.
 - **History** — every run is recorded with status and artifacts.
+- **Settings** — the ops knobs that used to be env-var-only (API token, bind address, run
+  retention, the run watchdog, login phone, and more — see [Ops knobs](#ops-knobs)), plus
+  device naming and Wi-Fi pairing, all editable from one tab instead of `start.bat` and two
+  top-bar popups.
 
 ## Requirements
 
@@ -70,11 +74,33 @@ $env:PORT="5000"; $env:ADB_PATH="C:\path\to\adb.exe"; npm start
 ```
 
 
+## Settings tab
+
+All of the knobs below can be set from the app itself — the **Settings** tab —
+instead of editing `start.bat` or setting env vars by hand. It also gathers
+device naming and Wi-Fi pairing (previously two separate top-bar popups) into
+one place.
+
+Precedence for every setting is: an env var set outside the app (still the
+right tool for CI/automation) **>** whatever's saved from Settings
+(`settings.json`, gitignored — it can hold the API token and a phone number)
+**>** the built-in default. A field the Settings form shows greyed out is
+locked by an env var; edit that instead.
+
+Most settings apply immediately — no restart. `Bind address`, `Port` and
+`adb path` are the exception (the server already bound to the old values by
+the time you save): change one and the tab shows a **Restart now** button,
+which reuses the same restart the top bar's ⟳ button does.
+
 ## Ops knobs
+
+Settable from the Settings tab (above) or, same as before, as an env var:
 
 | Env | Default | Meaning |
 |---|---|---|
-| `HOST` | `127.0.0.1` | Bind address |
+| `HOST` | `127.0.0.1` | Bind address *(restart to apply)* |
+| `PORT` | `4477` | HTTP port *(restart to apply)* |
+| `ADB_PATH` | `adb` on PATH | Platform-tools override *(restart to apply)* |
 | `NTR_API_TOKEN` | _(off)_ | Shared secret for `/api` + `/ws` + `/runs` + `/screen-shots` |
 | `RUNS_KEEP_MAX` | `50` | Max run folders kept on disk (oldest pruned) |
 | `NTR_LOGIN_PHONE` | _(required for login flow)_ | Phone used by *Login with existing user…* |
@@ -114,9 +140,11 @@ A second run on the same device serial while one is already `running` returns **
 ## Naming a device
 
 Every NTR reports the same model string, so the dropdown is unreadable once more than
-one is around. Press **✎** in the top bar to give the selected terminal a name
-("Lane 3", "QA bench"); it then labels the dropdown, run history and saved screenshots.
-Names can also be typed while pairing or connecting in the Wireless dialog.
+one is around. Press **✎** in the top bar (or open **Settings → Devices**) to give the
+selected terminal a name ("Lane 3", "QA bench"); it then labels the dropdown, run history
+and saved screenshots. Settings → Devices lists every currently-attached unit, so you can
+rename more than one without reconnecting each in turn. Names can also be typed while
+pairing or connecting in Settings' Wireless section.
 
 A name belongs to the *unit*, not to the connection: it is keyed by the hardware serial
 (`ro.serialno`), so it survives the same terminal being on a cable one day and on Wi-Fi
@@ -128,7 +156,8 @@ which only saved a serial, still shows the right name today.
 
 Everything the app does goes through adb, and adb speaks TCP as happily as USB — a
 network-attached terminal is just a device whose serial is `<ip>:<port>`. Use the
-**📶 Wireless** button in the top bar:
+**📶 Wireless** button in the top bar (it opens **Settings**, where pairing now lives
+alongside the rest of the app's settings):
 
 1. Plug the terminal in once, select it in the device dropdown, and press
    **Pair over Wi-Fi**. The app reads the terminal's LAN address, restarts its adbd
@@ -249,6 +278,7 @@ server/
   ui-tree.js       uiautomator XML -> element list + element/point finder
   engine.js        Executes a flow's steps, emits live events
   flows-store.js   File-backed flow CRUD
+  settings-store.js  File-backed app settings behind the Settings tab
 flows/             Saved flows (JSON)
 runs/              Run artifacts (screenshots, run.json)
 ```

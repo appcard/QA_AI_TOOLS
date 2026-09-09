@@ -23,9 +23,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // with an absurd timeout would hold a device "running" — and its 409 lock —
 // for as long as that single step polls. Cap every such wait so one step can't
 // wedge a device past a sane ceiling, independent of the flow author's intent.
-const MAX_STEP_TIMEOUT_MS = Math.max(5000, parseInt(process.env.NTR_MAX_STEP_TIMEOUT_MS || "120000", 10) || 120000);
 function clampTimeout(ms) {
-  return ms == null ? ms : Math.min(ms, MAX_STEP_TIMEOUT_MS);
+  if (ms == null) return ms;
+  // Read fresh each call (not cached at module load) so a change from the
+  // Settings tab's "Max step timeout" field applies to the very next step,
+  // no restart needed — same env var either way (NTR_MAX_STEP_TIMEOUT_MS).
+  const cap = Math.max(5000, parseInt(process.env.NTR_MAX_STEP_TIMEOUT_MS || "120000", 10) || 120000);
+  return Math.min(ms, cap);
 }
 
 // Flatten a flow's steps into the flat list the runner executes. Screens (when

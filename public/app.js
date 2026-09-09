@@ -247,38 +247,12 @@ function deviceLabel(serial) {
   return name ? `${name} (${serial})` : serial;
 }
 
-function openDeviceNameModal() {
-  const d = state.devices.find((x) => x.serial === state.activeSerial);
-  if (!d) return toast("Connect a device first", true);
-  $("#deviceNameTarget").textContent = `${d.model || "Device"} · ${d.serial}${isWirelessSerial(d.serial) ? " (Wi-Fi)" : ""}`;
-  $("#deviceNameInput").value = d.name || "";
-  $("#deviceNameModal").classList.remove("hidden");
-  $("#deviceNameInput").focus();
-}
-async function saveDeviceName(name) {
-  const serial = state.activeSerial;
-  if (!serial) return toast("Connect a device first", true);
-  try {
-    const r = await api("/api/device-name", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ serial, name }),
-    });
-    $("#deviceNameModal").classList.add("hidden");
-    await loadDeviceNames();
-    await loadDevices();
-    toast(r.name ? `Named "${r.name}"` : "Name cleared");
-  } catch (e) {
-    toast("Could not save the name: " + e.message, true);
-  }
-}
 
 // ---------- Wireless terminals (adb over TCP/IP) ----------
 // A network-attached device's serial is its address, "<ip>:<port>".
 const isWirelessSerial = (s) => /^[\w.:-]+:\d+$/.test(s || "");
 
-async function openWirelessModal() {
-  $("#wirelessModal").classList.remove("hidden");
+function refreshWirelessPairHint() {
   const d = state.devices.find((x) => x.serial === state.activeSerial);
   $("#wirelessPairHint").textContent = !d
     ? "No device selected — plug the terminal in with USB and pick it in the top bar."
@@ -286,7 +260,6 @@ async function openWirelessModal() {
       ? `${d.name || d.model || d.serial} is already on Wi-Fi.`
       : `Will pair ${d.name || d.model || d.serial} (${d.serial}). Keep the cable in until it succeeds.`;
   $("#wirelessPairName").value = d ? d.name || "" : "";
-  await renderWirelessKnown();
 }
 
 async function renderWirelessKnown() {
@@ -4274,6 +4247,142 @@ function connectWs() {
   };
 }
 
+// ---------- Settings ----------
+// Backs the Settings tab: server/ops knobs that used to be env-var-only (see
+// server/settings-store.js), plus device naming and wireless pairing —
+// previously two separate topbar popups, consolidated here into one panel.
+let settingsFieldsCache = [];
+let settingsDirty = {}; // key -> string value staged for the next Save
+let settingsFocusSerial = null; // set right before switching here to highlight one row
+
+async function openSettings() {
+  await Promise.all([renderSettingsForm(), renderAttachedDevices(), renderWirelessKnown()]);
+  refreshWirelessPairHint();
+  if (settingsFocusSerial) {
+    const row = document.querySelector(`.settings-device-row[data-serial="${CSS.escape(settingsFocusSerial)}"]`);
+    if (row) {
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+      row.classList.add("flash");
+      setTimeout(() => row.classList.remove("flash"), 1200);
+      row.querySelector("input")?.focus();
+    }
+    settingsFocusSerial = null;
+  }
+}
+
+async function renderSettingsForm() {
+  const box = $("#settingsForm");
+  let fields;
+  try { fields = await api("/api/settings"); }
+  catch (e) {
+    box.innerHTML = "";
+    box.appendChild(el("div", "hint", "Could not load settings: " + e.message));
+    return;
+  }
+  settingsFieldsCache = fields;
+  settingsDirty = {};
+  box.innerHTML = "";
+  let lastGroup = null;
+  for (const f of fields) {
+    if (f.group !== lastGroup) {
+      box.appendChild(el("div", "settings-group-title", f.group));
+      lastGroup = f.group;
+    }
+    box.appendChild(renderSettingsField(f));
+  }
+  $("#settingsRestartNote").classList.add("hidden");
+}
+
+function renderSettingsField(f) {
+  const wrap = el("div", "settings-field");
+  const head = el("div", "settings-field-head");
+  head.appendChild(el("label", null, f.label));
+  if (f.restart) head.appendChild(el("span", "settings-badge restart", "restart required"));
+  if (f.envLocked) head.appendChild(el("span", "settings-badge locked", `set via ${f.envName}`));
+  wrap.appendChild(head);
+  const input = document.createElement("input");
+  input.type = f.secret ? "password" : f.type === "number" ? "number" : "text";
+  input.value = f.value ?? "";
+  input.placeholder = String(f.default ?? "");
+  input.disabled = !!f.envLocked;
+  input.autocomplete = "off";
+  input.oninput = () => { settingsDirty[f.key] = input.value; };
+  wrap.appendChild(input);
+  if (f.help) wrap.appendChild(el("p", "hint", f.help));
+  return wrap;
+}
+
+async function saveSettings() {
+  const patch = { ...settingsDirty };
+  if (!Object.keys(patch).length) return toast("No changes to save");
+  const btn = $("#settingsSave");
+  btn.disabled = true;
+  try {
+    // Figure out before saving which restart-only fields actually changed, so
+    // the "restart to apply" nudge only shows up when it's true.
+    const restartChanged = settingsFieldsCache.some(
+      (f) => f.restart && Object.prototype.hasOwnProperty.call(patch, f.key) && String(patch[f.key]) !== String(f.value ?? "")
+    );
+    await api("/api/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    toast("Settings saved");
+    await renderSettingsForm();
+    if (restartChanged) $("#settingsRestartNote").classList.remove("hidden");
+  } catch (e) {
+    toast("Could not save settings: " + e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function renderAttachedDevices() {
+  const box = $("#settingsAttachedDevices");
+  box.innerHTML = "";
+  let devices = state.devices;
+  if (!devices.length) { try { devices = await api("/api/devices"); } catch { /* show what we have */ } }
+  const online = devices.filter((d) => d.state === "device");
+  if (!online.length) { box.appendChild(el("div", "hint", "No device attached.")); return; }
+  for (const d of online) {
+    const row = el("div", "pool-row settings-device-row");
+    row.dataset.serial = d.serial;
+    const info = el("div", "pool-info");
+    info.appendChild(el("div", "pool-name", d.model || d.serial));
+    info.appendChild(el("div", "pool-sum",
+      `${d.serial}${isWirelessSerial(d.serial) ? " · Wi-Fi" : " · USB"} · Android ${d.androidVersion || "?"}`));
+    row.appendChild(info);
+    const input = document.createElement("input");
+    input.className = "settings-device-name";
+    input.placeholder = "name (e.g. Lane 3)";
+    input.maxLength = 60;
+    input.value = d.name || "";
+    row.appendChild(input);
+    const save = el("button", "btn small", "Save");
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const r = await api("/api/device-name", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ serial: d.serial, name: input.value }),
+        });
+        await loadDeviceNames();
+        await loadDevices();
+        toast(r.name ? `Named "${r.name}"` : "Name cleared");
+        await renderAttachedDevices();
+      } catch (e) {
+        toast("Could not save the name: " + e.message, true);
+      } finally {
+        save.disabled = false;
+      }
+    };
+    row.appendChild(save);
+    box.appendChild(row);
+  }
+}
+
 // ---------- Wiring ----------
 function switchView(name) {
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
@@ -4284,6 +4393,7 @@ function switchView(name) {
   if (name === "history") loadHistory();
   if (name === "screens") openScreens();
   if (name === "logs") openLogs();
+  if (name === "settings") openSettings();
 }
 
 function init() {
@@ -4354,14 +4464,19 @@ function init() {
   $("#logsAutoscroll").onchange = (e) => { state.logs.autoscroll = e.target.checked; };
   $("#logsMiniWatch").onchange = (e) => { if (state.logs.streaming) setMiniWatch(e.target.checked); };
   $("#screenshotBtn").onclick = captureScreens;
-  $("#wirelessBtn").onclick = openWirelessModal;
-  $("#renameDevice").onclick = openDeviceNameModal;
-  $("#deviceNameSave").onclick = () => saveDeviceName($("#deviceNameInput").value);
-  $("#deviceNameClear").onclick = () => saveDeviceName("");
-  $("#deviceNameInput").onkeydown = (e) => { if (e.key === "Enter") saveDeviceName($("#deviceNameInput").value); };
+  // Device naming and wireless pairing now live in the Settings tab (one place
+  // instead of two topbar popups) — these buttons just take you there.
+  $("#wirelessBtn").onclick = () => switchView("settings");
+  $("#renameDevice").onclick = () => {
+    if (!state.activeSerial) return toast("Connect a device first", true);
+    settingsFocusSerial = state.activeSerial;
+    switchView("settings");
+  };
   $("#wirelessPair").onclick = wirelessPair;
   $("#wirelessConnect").onclick = () => wirelessConnect();
   $("#wirelessScan").onclick = wirelessScan;
+  $("#settingsSave").onclick = saveSettings;
+  $("#settingsRestartBtn").onclick = restartApp;
   $("#refreshHistory").onclick = loadHistory;
   $("#exportHistory").onclick = exportHistory;
   $("#clearHistory").onclick = clearHistory;

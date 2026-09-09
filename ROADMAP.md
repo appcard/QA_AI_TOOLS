@@ -40,6 +40,19 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 - [x] UI validation banners + list badges; `POST /api/validate/flow|screen`; validate-on-load warnings
 
 **Explicitly deferred (still valuable, not blocking):** full split of `server/index.js` (~1.5k lines) and `public/app.js` (~4.2k lines) into modules.
+### Settings tab — 2026-09-09
+- [x] New `server/settings-store.js` — file-backed `settings.json` (gitignored), precedence
+      OS env > settings.json > default; "live" fields apply with no restart, "restart" fields
+      (host, port, adbPath) apply on next start
+- [x] `GET`/`POST /api/settings`, validated (range/type checks, env-locked fields rejected)
+- [x] New Settings tab: server/ops knobs form (grouped, per-field help text, restart badges)
+- [x] Settings > Devices: attached-device list with inline rename, plus the wireless
+      pairing/scan/connect UI — consolidates what were two separate top-bar popups
+      (✎ rename, 📶 Wireless) into one panel; the top-bar buttons now just open Settings
+- [x] `NTR_API_TOKEN`, `RUNS_KEEP_MAX`, `NTR_RUN_MAX_MS`, `NTR_MAX_STEP_TIMEOUT_MS`,
+      `NTR_REPLAY_HOST_SUFFIX`, `NTR_LOGIN_PHONE` all made "live" (read fresh per use instead
+      of a module-load-time const) so the Settings tab can change them without a restart
+
 
 ---
 

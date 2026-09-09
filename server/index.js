@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import * as settings from "./settings-store.js"; // must precede ./adb.js — see settings-store.js
 import * as adb from "./adb.js";
 import { parseNodes, findNode, nodeExists, describeMiniScreen, jbrainState, miniSnapshot, miniSummary } from "./ui-tree.js";
 import * as store from "./flows-store.js";
@@ -24,15 +25,21 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
 const PUBLIC = path.join(ROOT, "public");
 const RUNS_DIR = path.join(ROOT, "runs");
-const PORT = process.env.PORT || 4477;
+// HOST/PORT/adbPath are "restart" settings (see settings-store.js's FIELDS):
+// captured once here at module load, so a change from the Settings tab only
+// takes effect on the next start (the UI's Restart button covers that).
+const PORT = settings.get("port");
 // Bind loopback by default so LAN peers cannot drive ADB / replay auth headers.
-// Override with HOST=0.0.0.0 only on a trusted network, and set NTR_API_TOKEN.
-const HOST = process.env.HOST || "127.0.0.1";
-const API_TOKEN = (process.env.NTR_API_TOKEN || "").trim();
-const RUNS_KEEP_MAX = Math.max(1, parseInt(process.env.RUNS_KEEP_MAX || "50", 10) || 50);
-// Hard ceiling on how long a single run may stay "running" — see the watchdog
-// in executeRun(). Default 30 minutes; raise it for flows that legitimately run longer.
-const RUN_MAX_MS = Math.max(60000, parseInt(process.env.NTR_RUN_MAX_MS || "1800000", 10) || 1800000);
+// Override with HOST=0.0.0.0 only on a trusted network, and set an API token.
+const HOST = settings.get("host");
+// API token, run-history retention, the run watchdog and the replay host
+// allowlist are all "live" settings — read fresh at each point of use below
+// (currentApiToken(), the pruneRuns() calls, executeRun()'s watchdog, and
+// replayHostAllowed()) so a change from the Settings tab applies immediately,
+// no restart needed.
+function currentApiToken() {
+  return String(settings.get("apiToken") || "");
+}
 
 await fs.mkdir(RUNS_DIR, { recursive: true });
 
@@ -58,8 +65,9 @@ function safeEqual(a, b) {
 }
 
 function requireToken(req, res, next) {
-  if (!API_TOKEN) return next();
-  if (safeEqual(extractToken(req), API_TOKEN)) return next();
+  const token = currentApiToken();
+  if (!token) return next();
+  if (safeEqual(extractToken(req), token)) return next();
   return res.status(401).json({ error: "unauthorized — set X-NTR-Token or Authorization: Bearer" });
 }
 
@@ -78,12 +86,13 @@ const wss = new WebSocketServer({
   server,
   path: "/ws",
   verifyClient(info) {
-    if (!API_TOKEN) return true;
+    const token = currentApiToken();
+    if (!token) return true;
     try {
       const url = new URL(info.req.url || "", "http://localhost");
       const q = url.searchParams.get("token") || "";
       const h = info.req.headers["x-ntr-token"] || "";
-      return safeEqual(q, API_TOKEN) || safeEqual(h, API_TOKEN);
+      return safeEqual(q, token) || safeEqual(h, token);
     } catch {
       return false;
     }
@@ -137,15 +146,38 @@ async function loadRuns() {
 await loadRuns();
 {
   const protect = new Set([...runs.values()].filter((r) => r.status === "running").map((r) => r.id));
-  const pruned = await pruneRuns(RUNS_DIR, { keepMax: RUNS_KEEP_MAX, protect });
+  const pruned = await pruneRuns(RUNS_DIR, { keepMax: settings.get("runsKeepMax"), protect });
   if (pruned.removed) {
-    console.log(`  pruned ${pruned.removed} old run folder(s) (keeping ${RUNS_KEEP_MAX})`);
+    console.log(`  pruned ${pruned.removed} old run folder(s) (keeping ${settings.get("runsKeepMax")})`);
     for (const [id, r] of [...runs.entries()]) {
       if (r.status === "running") continue;
       try { await fs.stat(path.join(RUNS_DIR, id)); } catch { runs.delete(id); }
     }
   }
 }
+
+// ---------- Settings ----------
+// Backs the Settings tab: server/ops knobs that used to be env-var-only. See
+// server/settings-store.js for precedence rules (OS env > settings.json >
+// default) and which fields apply live vs. need a restart.
+app.get("/api/settings", async (_req, res) => {
+  try {
+    res.json(await settings.describe());
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Body: { [key]: value|null }. A field currently locked by an OS env var, or
+// an out-of-range value, fails the whole patch with a 400 (nothing partially
+// applied) so the UI can show one clear error rather than a half-saved form.
+app.post("/api/settings", async (req, res) => {
+  try {
+    res.json(await settings.update(req.body || {}));
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
 
 // ---------- Device endpoints ----------
 app.get("/api/devices", async (_req, res) => {
@@ -562,11 +594,11 @@ const REPLAY_HEADER_OK = /^(x-authorization-appcard|appcard-[\w-]+|authorization
 // server they control and have this endpoint exfiltrate them there. Restrict
 // replay targets to AppCard's own infrastructure; NTR_REPLAY_HOST_SUFFIX (comma
 // separated) extends the list for staging/other environments if needed.
-const REPLAY_HOST_SUFFIXES = (process.env.NTR_REPLAY_HOST_SUFFIX || "appcard.com")
-  .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
 function replayHostAllowed(hostname) {
+  const suffixes = String(settings.get("replayHostSuffix") || "appcard.com")
+    .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const h = String(hostname || "").toLowerCase();
-  return REPLAY_HOST_SUFFIXES.some((suf) => h === suf || h.endsWith("." + suf));
+  return suffixes.some((suf) => h === suf || h.endsWith("." + suf));
 }
 
 app.post("/api/http-replay", async (req, res) => {
@@ -1453,12 +1485,13 @@ async function executeRun(run, flows, serial, target = "ntr") {
   // oversized timeout — could otherwise hold this run, and its per-device 409
   // lock, "running" far longer than intended. Force a stop past a hard
   // ceiling regardless of what any individual step is doing.
+  const runMaxMs = settings.get("runMaxMs");
   const watchdog = setTimeout(() => {
     if (run.status === "running") {
       run.cancelRequested = true;
-      console.warn(`  [watchdog] run ${run.id} exceeded ${RUN_MAX_MS}ms — requesting stop`);
+      console.warn(`  [watchdog] run ${run.id} exceeded ${runMaxMs}ms — requesting stop`);
     }
-  }, RUN_MAX_MS);
+  }, runMaxMs);
 
   // The driver is the single target abstraction the run talks to (see driver.js):
   // the NTR terminal bound to a serial, or a web browser for web flows.
@@ -1589,7 +1622,7 @@ async function executeRun(run, flows, serial, target = "ntr") {
     try {
       const protect = new Set([...runs.values()].filter((r) => r.status === "running").map((r) => r.id));
       protect.add(run.id);
-      const pruned = await pruneRuns(RUNS_DIR, { keepMax: RUNS_KEEP_MAX, protect });
+      const pruned = await pruneRuns(RUNS_DIR, { keepMax: settings.get("runsKeepMax"), protect });
       if (pruned.removed) {
         for (const [id, r] of [...runs.entries()]) {
           if (r.status === "running" || id === run.id) continue;
@@ -1625,7 +1658,7 @@ server.listen(PORT, HOST, () => {
     ? `http://localhost:${PORT} (all interfaces — set NTR_API_TOKEN)`
     : `http://${HOST}:${PORT}`;
   console.log(`\n  NTR Automation running:  ${where}`);
-  if (API_TOKEN) console.log("  API token: required (NTR_API_TOKEN)\n");
+  if (currentApiToken()) console.log("  API token: required (NTR_API_TOKEN)\n");
   else if (HOST !== "127.0.0.1" && HOST !== "localhost") console.log("  WARNING: bound off-loopback with no NTR_API_TOKEN\n");
   else console.log("");
   // Re-attach paired terminals over the network, and keep re-attaching them when

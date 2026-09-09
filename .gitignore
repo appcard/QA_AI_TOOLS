@@ -11,6 +11,7 @@ server-run.err
 # Local device pairing / names (machine-specific)
 wireless-devices.json
 device-names.json
+settings.json
 
 # OS / editor
 .DS_Store
