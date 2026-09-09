@@ -14,6 +14,7 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 ### P0 — Safety on a machine that drives terminals
 - [x] Bind **`127.0.0.1`** by default (`HOST` to override)
 - [x] Optional shared secret **`NTR_API_TOKEN`** for `/api` + `/ws` (browser: `?token=` then `localStorage`)
+  - ⚠️ review 2026-09-09: only covers `/api` + `/ws`. `/runs` and `/screen-shots` static mounts are **not** gated — see Phase 0.
 - [x] **Single-flight per device** — second run on same serial returns HTTP **409**
 - [x] **Safe ids** for flows / screens / pools / folders (`server/safe-id.js`) — blocks `../` path tricks
 - [x] **`.gitignore`** for `node_modules/`, `runs/`, snapshots, pairing files, fat installers
@@ -39,6 +40,31 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 - [x] UI validation banners + list badges; `POST /api/validate/flow|screen`; validate-on-load warnings
 
 **Explicitly deferred (still valuable, not blocking):** full split of `server/index.js` (~1.5k lines) and `public/app.js` (~4.2k lines) into modules.
+
+---
+
+## Phase 0 — Security fixes from code review — **done 2026-09-09**
+
+Found doing an independent review of the "hardening pass" claims, then implemented same day.
+`npm test` still 9/9 after every change; auth/replay behavior verified live against a running
+instance (curl), not just read.
+
+| Item | Fix | Sev |
+|------|-----|-----|
+| [x] Gate `/runs` and `/screen-shots` static mounts behind the same token check as `/api` | New shared `requireToken` middleware (`server/index.js`), applied to both mounts; verified 401 without/with-wrong token, 200s pass through with the right one | P1 |
+| [x] Lock down `/api/http-replay`'s credential forwarding | Added a target-hostname allowlist (`NTR_REPLAY_HOST_SUFFIX`, default `appcard.com`) on top of the existing https-only + GET-only + header-allowlist checks; verified an off-allowlist host gets a 400 before any header is forwarded | P1 |
+| [x] Real read-modify-write locking on the shared aggregate files | New `server/mutex.js` (same chained-promise pattern as `number-pools.js`), applied to `screens-store.js` (`_screens.json` + `_screen-sections.json` — every screen save/delete/rename was previously unprotected) and to `flows-store.js`'s folder ops (`_folders.json`) | P2 |
+| [x] Run-level watchdog + per-step timeout cap | `executeRun` (`index.js`) now force-requests a stop past `NTR_RUN_MAX_MS` (default 30 min); `engine.js` clamps every step/screen wait to `NTR_MAX_STEP_TIMEOUT_MS` (default 2 min) regardless of what a flow's JSON asks for | P2 |
+| [x] Timing-safe token compare | `crypto.timingSafeEqual` via a shared `safeEqual()`, used by the API middleware and the WS `verifyClient` | P2 |
+| [x] `.gitattributes` (`* text=auto eol=lf`) | Added at repo root — stops the CRLF-noise diffs seen in `public/index.html` / `server/wireless.js` from recurring | P2 |
+
+**Not done — flag for a human:** per-flow "saves" on `flows-store.js` itself (one JSON file per flow id) still have no optimistic-concurrency guard — two tabs editing the *same* flow will still silently last-write-wins each other. That's a lost-update UX gap, not a corruption risk (single-file writes don't race each other the way a shared aggregate file does), and fixing it well needs a real design call (ETag? "someone else edited this" warning?) rather than a copy-paste lock — left for Phase C.
+
+**Also found, not fixed (pre-existing, unrelated):** `createFolder`/`saveScreen`/`savePoolUnlocked`'s new-id path uses `slug()` to derive an id but never re-validates it against `safe-id.js`'s `SAFE_ID` pattern — a folder/screen/pool name that slugs to something starting with `_` (e.g. `"__test__"` → id `__test__`) can be *created* but then fails `assertSafeId` on delete/rename/move with "invalid id". Cosmetic edge case, not a security issue (the validator is stricter, not weaker), but worth a one-line fix in `slug()` or an extra `assertSafeId` call on creation. Not part of this pass.
+
+**Housekeeping:** a stale `.git/index.lock` (zero bytes, left by an interrupted command during this review's live testing) is sitting in the repo and will block the next `git add`/`commit` with a "file exists" error until removed — delete it once (`.git\index.lock` in Explorer, or `rm .git/index.lock` from a shell) before your next commit.
+
+**Exit criteria:** all met — `/runs`/`/screen-shots` require the same token as `/api`; `/api/http-replay` refuses non-allowlisted hosts; concurrent screen/folder saves no longer silently drop a write; a hung run self-clears within `NTR_RUN_MAX_MS`.
 
 ---
 
@@ -118,6 +144,7 @@ Do in thin slices; keep **no build step** for the SPA if possible (native ES mod
 
 ## Suggested order
 
+~~0. **Phase 0** (security fixes above)~~ **done 2026-09-09**
 1. **A** (git)
 2. **C** (schema / UI errors)
 3. **B** (split, sliced)

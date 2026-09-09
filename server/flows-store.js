@@ -5,11 +5,18 @@ import { fileURLToPath } from "node:url";
 import { assertSafeId, slug } from "./safe-id.js";
 import { DEFAULT_APP_ID } from "./engine.js";
 import { validateFlow } from "./flow-validate.js";
+import { createMutex } from "./mutex.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FLOWS_DIR = path.join(__dirname, "..", "flows");
 // Folders live in a single sidecar file so they don't get picked up as flows.
 const FOLDERS_FILE = path.join(FLOWS_DIR, "_folders.json");
+
+// createFolder/updateFolder/deleteFolder do a read-modify-write on the shared
+// _folders.json (unlike per-flow files, which are one file per id). Two
+// near-simultaneous folder edits could otherwise silently drop one — serialize
+// them, same pattern as number-pools.js / screens-store.js.
+const withFoldersLock = createMutex();
 
 async function ensureDir() {
   await fs.mkdir(FLOWS_DIR, { recursive: true });
@@ -141,7 +148,7 @@ export async function listFolders() {
   return readFolders();
 }
 
-export async function createFolder({ name, parentId = null } = {}) {
+async function createFolderUnlocked({ name, parentId = null } = {}) {
   const folders = await readFolders();
   const nm = String(name || "").trim() || "New folder";
   const parent = parentId ?? null;
@@ -159,7 +166,7 @@ export async function createFolder({ name, parentId = null } = {}) {
   return folder;
 }
 
-export async function updateFolder(id, patch = {}) {
+async function updateFolderUnlocked(id, patch = {}) {
   id = assertSafeId(id, "folder id");
   const folders = await readFolders();
   const folder = folders.find((f) => f.id === id);
@@ -184,7 +191,7 @@ export async function updateFolder(id, patch = {}) {
 
 // Deleting a folder never destroys its contents: subfolders and flows are
 // lifted up to the deleted folder's own parent.
-export async function deleteFolder(id) {
+async function deleteFolderUnlocked(id) {
   id = assertSafeId(id, "folder id");
   const folders = await readFolders();
   const folder = folders.find((f) => f.id === id);
@@ -203,3 +210,7 @@ export async function deleteFolder(id) {
   }
   return true;
 }
+
+export async function createFolder(input) { return withFoldersLock(() => createFolderUnlocked(input)); }
+export async function updateFolder(id, patch) { return withFoldersLock(() => updateFolderUnlocked(id, patch)); }
+export async function deleteFolder(id) { return withFoldersLock(() => deleteFolderUnlocked(id)); }

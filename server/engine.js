@@ -18,6 +18,16 @@ const KEYCODES = {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A flow's steps (and any expectScreen/expectTimeout on them) can carry a
+// caller-supplied wait duration. Uncapped, a hand-edited or shared flow JSON
+// with an absurd timeout would hold a device "running" — and its 409 lock —
+// for as long as that single step polls. Cap every such wait so one step can't
+// wedge a device past a sane ceiling, independent of the flow author's intent.
+const MAX_STEP_TIMEOUT_MS = Math.max(5000, parseInt(process.env.NTR_MAX_STEP_TIMEOUT_MS || "120000", 10) || 120000);
+function clampTimeout(ms) {
+  return ms == null ? ms : Math.min(ms, MAX_STEP_TIMEOUT_MS);
+}
+
 // Flatten a flow's steps into the flat list the runner executes. Screens (when
 // present) are the source of truth; each step is tagged with its screen name.
 // A screen may declare a `wait` that runs before its steps — either a fixed
@@ -233,7 +243,7 @@ async function optionalScreenShown(step, driver, ctx, cache, log) {
     return true;
   }
   const desc = match.map((m) => `${m.by}="${m.value}"`).join(", ");
-  const deadline = Date.now() + (step.timeout ?? OPTIONAL_SCREEN_TIMEOUT_MS);
+  const deadline = Date.now() + clampTimeout(step.timeout ?? OPTIONAL_SCREEN_TIMEOUT_MS);
   do {
     let nodes;
     try {
@@ -266,7 +276,7 @@ async function verifyScreen(screenId, driver, ctx, cache, timeout) {
     await waitForStable(driver, cache, timeout);
     return;
   }
-  const deadline = Date.now() + (timeout ?? SCREEN_TIMEOUT_MS);
+  const deadline = Date.now() + clampTimeout(timeout ?? SCREEN_TIMEOUT_MS);
   let missing = match;
   do {
     const nodes = await getNodes(driver, cache, true); // fresh — the screen just changed
@@ -601,7 +611,7 @@ async function runStep(step, driver, index, ctx, cache) {
       // manual step like a passkey/2FA tap: the flow parks here while the human
       // completes it, then resumes the moment the login page redirects away.
       invalidate();
-      const timeout = step.timeout ?? 30000;
+      const timeout = clampTimeout(step.timeout ?? 30000);
       const needle = step.value ?? "";
       const wantAbsent = !!step.absent;
       if (step.message) log(step.message);
@@ -620,7 +630,7 @@ async function runStep(step, driver, index, ctx, cache) {
     case "waitForId":
     case "waitForDesc": {
       const by = step.type === "waitForText" ? "text" : step.type === "waitForId" ? "id" : "desc";
-      const timeout = step.timeout ?? 10000;
+      const timeout = clampTimeout(step.timeout ?? 10000);
       log(`Wait for ${by}="${step.value}" (up to ${timeout}ms)`);
       await waitFor(driver, { by, value: step.value, exact: step.exact }, timeout, cache);
       return;
@@ -731,6 +741,7 @@ async function resolveNode(driver, opts, cache) {
 }
 
 async function waitFor(driver, opts, timeout, cache) {
+  timeout = clampTimeout(timeout);
   const start = Date.now();
   while (Date.now() - start < timeout) {
     const nodes = await getNodes(driver, cache, true); // always poll a fresh tree
@@ -745,7 +756,7 @@ async function waitFor(driver, opts, timeout, cache) {
 // have no specific elements to match against. Never fails: on timeout we proceed
 // with the latest tree (a screen with a clock/animation never fully settles).
 async function waitForStable(driver, cache, timeout) {
-  const deadline = Date.now() + (timeout ?? SCREEN_TIMEOUT_MS);
+  const deadline = Date.now() + clampTimeout(timeout ?? SCREEN_TIMEOUT_MS);
   let prevSig = null;
   do {
     const nodes = await driver.dumpTree();

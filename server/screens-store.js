@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSafeId, slug } from "./safe-id.js";
 import { validateScreen } from "./flow-validate.js";
+import { createMutex } from "./mutex.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FLOWS_DIR = path.join(__dirname, "..", "flows");
@@ -15,6 +16,15 @@ const SCREENS_FILE = path.join(FLOWS_DIR, "_screens.json");
 const SECTIONS_FILE = path.join(FLOWS_DIR, "_screen-sections.json");
 // Screen reference screenshots live here and are served statically at /screen-shots.
 export const IMAGES_DIR = path.join(__dirname, "..", "screen-shots");
+
+// Every mutating op below is a read-modify-write against _screens.json and/or
+// _screen-sections.json. Two near-simultaneous saves (two browser tabs) could
+// otherwise both read the same "before" list and each write back a version
+// missing the other's change — serialize them through one lock, same pattern
+// as number-pools.js. Internal *Unlocked helpers call each other directly
+// (never through the exported, locked wrappers) to avoid deadlocking on a
+// lock this module already holds.
+const withLock = createMutex();
 
 // A match selector: { by: "text"|"id"|"desc", value, exact? }. All of a screen's
 // selectors must be visible for the screen to be considered present.
@@ -49,7 +59,7 @@ export async function listScreens() {
   return list;
 }
 
-export async function saveScreen(input) {
+async function saveScreenUnlocked(input) {
   const list = await readAll();
   const now = new Date().toISOString();
   const name = String((input || {}).name || "").trim() || "New screen";
@@ -72,7 +82,7 @@ export async function saveScreen(input) {
       existing.match = match;
       existing.updatedAt = now;
       await writeAll(list);
-      if (section) await addSection(section); // keep the registry in sync on edits too
+      if (section) await addSectionUnlocked(section); // keep the registry in sync on edits too
       return existing;
     }
   }
@@ -85,9 +95,10 @@ export async function saveScreen(input) {
   const screen = { id, name, section, match, createdAt: now, updatedAt: now };
   list.push(screen);
   await writeAll(list);
-  if (section) await addSection(section); // keep the section registry in sync
+  if (section) await addSectionUnlocked(section); // keep the section registry in sync
   return screen;
 }
+export async function saveScreen(input) { return withLock(() => saveScreenUnlocked(input)); }
 
 // ---------- Sections ----------
 async function readSections() {
@@ -114,15 +125,16 @@ export async function listSections() {
   return out;
 }
 
-export async function addSection(name) {
+async function addSectionUnlocked(name) {
   const nm = String(name || "").trim();
   if (!nm) throw new Error("section name required");
   const reg = await readSections();
   if (!reg.includes(nm)) { reg.push(nm); await writeSections(reg); }
   return listSections();
 }
+export async function addSection(name) { return withLock(() => addSectionUnlocked(name)); }
 
-export async function renameSection(oldName, newName) {
+async function renameSectionUnlocked(oldName, newName) {
   const nm = String(newName || "").trim();
   if (!nm) throw new Error("new section name required");
   const reg = await readSections();
@@ -138,10 +150,11 @@ export async function renameSection(oldName, newName) {
   if (changed) await writeAll(list);
   return listSections();
 }
+export async function renameSection(oldName, newName) { return withLock(() => renameSectionUnlocked(oldName, newName)); }
 
 // Rewrite the registry in the given order (unknown names ignored, any missing
 // registered names appended at the end so nothing is lost).
-export async function reorderSections(order) {
+async function reorderSectionsUnlocked(order) {
   if (!Array.isArray(order)) throw new Error("order must be an array");
   const all = await listSections(); // full set (registry ∪ sections used by screens)
   const next = order.filter((x) => typeof x === "string" && all.includes(x));
@@ -149,8 +162,9 @@ export async function reorderSections(order) {
   await writeSections(next);
   return listSections();
 }
+export async function reorderSections(order) { return withLock(() => reorderSectionsUnlocked(order)); }
 
-export async function deleteSection(name) {
+async function deleteSectionUnlocked(name) {
   const reg = await readSections();
   await writeSections(reg.filter((s) => s !== name));
   // Screens in the deleted section become ungrouped.
@@ -161,8 +175,9 @@ export async function deleteSection(name) {
   if (changed) await writeAll(list);
   return listSections();
 }
+export async function deleteSection(name) { return withLock(() => deleteSectionUnlocked(name)); }
 
-export async function deleteScreen(id) {
+async function deleteScreenUnlocked(id) {
   id = assertSafeId(id, "screen id");
   const list = await readAll();
   const next = list.filter((s) => s.id !== id);
@@ -173,11 +188,12 @@ export async function deleteScreen(id) {
   }
   return true;
 }
+export async function deleteScreen(id) { return withLock(() => deleteScreenUnlocked(id)); }
 
 const LANGS = ["en", "es"];
 
 // Store a per-language reference screenshot (PNG bytes) for a screen.
-export async function saveImage(id, buffer, lang = "en") {
+async function saveImageUnlocked(id, buffer, lang = "en") {
   id = assertSafeId(id, "screen id");
   const lg = LANGS.includes(lang) ? lang : "en";
   const list = await readAll();
@@ -192,3 +208,4 @@ export async function saveImage(id, buffer, lang = "en") {
   await writeAll(list);
   return screen;
 }
+export async function saveImage(id, buffer, lang = "en") { return withLock(() => saveImageUnlocked(id, buffer, lang)); }

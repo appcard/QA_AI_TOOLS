@@ -75,9 +75,12 @@ $env:PORT="5000"; $env:ADB_PATH="C:\path\to\adb.exe"; npm start
 | Env | Default | Meaning |
 |---|---|---|
 | `HOST` | `127.0.0.1` | Bind address |
-| `NTR_API_TOKEN` | _(off)_ | Shared secret for `/api` + `/ws` |
+| `NTR_API_TOKEN` | _(off)_ | Shared secret for `/api` + `/ws` + `/runs` + `/screen-shots` |
 | `RUNS_KEEP_MAX` | `50` | Max run folders kept on disk (oldest pruned) |
 | `NTR_LOGIN_PHONE` | _(required for login flow)_ | Phone used by *Login with existing user…* |
+| `NTR_RUN_MAX_MS` | `1800000` (30 min) | Hard ceiling on a single run before it's force-stopped |
+| `NTR_MAX_STEP_TIMEOUT_MS` | `120000` (2 min) | Cap on any one step's wait/assert timeout, however the flow JSON sets it |
+| `NTR_REPLAY_HOST_SUFFIX` | `appcard.com` | Comma-separated hostname suffixes `/api/http-replay` may forward captured auth headers to |
 
 ```powershell
 $env:NTR_LOGIN_PHONE="4132300000"; npm start

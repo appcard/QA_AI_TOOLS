@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as adb from "./adb.js";
 import { parseNodes, findNode, nodeExists, describeMiniScreen, jbrainState, miniSnapshot, miniSummary } from "./ui-tree.js";
@@ -29,6 +30,9 @@ const PORT = process.env.PORT || 4477;
 const HOST = process.env.HOST || "127.0.0.1";
 const API_TOKEN = (process.env.NTR_API_TOKEN || "").trim();
 const RUNS_KEEP_MAX = Math.max(1, parseInt(process.env.RUNS_KEEP_MAX || "50", 10) || 50);
+// Hard ceiling on how long a single run may stay "running" — see the watchdog
+// in executeRun(). Default 30 minutes; raise it for flows that legitimately run longer.
+const RUN_MAX_MS = Math.max(60000, parseInt(process.env.NTR_RUN_MAX_MS || "1800000", 10) || 1800000);
 
 await fs.mkdir(RUNS_DIR, { recursive: true });
 
@@ -45,15 +49,28 @@ function extractToken(req) {
   return "";
 }
 
-app.use("/api", (req, res, next) => {
+// Constant-time compare so a valid token can't be inferred from response timing.
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a ?? ""));
+  const bufB = Buffer.from(String(b ?? ""));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function requireToken(req, res, next) {
   if (!API_TOKEN) return next();
-  if (extractToken(req) === API_TOKEN) return next();
+  if (safeEqual(extractToken(req), API_TOKEN)) return next();
   return res.status(401).json({ error: "unauthorized — set X-NTR-Token or Authorization: Bearer" });
-});
+}
+
+app.use("/api", requireToken);
 
 app.use(express.static(PUBLIC));
-app.use("/runs", express.static(RUNS_DIR));
-app.use("/screen-shots", express.static(screensStore.IMAGES_DIR));
+// /runs and /screen-shots can contain phone numbers and session state captured
+// during a run — gate them behind the same token as /api instead of serving
+// them to anyone who can reach the port (review 2026-09-09).
+app.use("/runs", requireToken, express.static(RUNS_DIR));
+app.use("/screen-shots", requireToken, express.static(screensStore.IMAGES_DIR));
 
 // ---- WebSocket broadcast ----
 const server = http.createServer(app);
@@ -65,8 +82,8 @@ const wss = new WebSocketServer({
     try {
       const url = new URL(info.req.url || "", "http://localhost");
       const q = url.searchParams.get("token") || "";
-      const h = info.req.headers["x-ntr-token"];
-      return q === API_TOKEN || h === API_TOKEN;
+      const h = info.req.headers["x-ntr-token"] || "";
+      return safeEqual(q, API_TOKEN) || safeEqual(h, API_TOKEN);
     } catch {
       return false;
     }
@@ -539,6 +556,19 @@ app.get("/api/logcat/dump", async (req, res) => {
 // Deliberately narrow: https only, and only auth/content headers are forwarded.
 const REPLAY_HEADER_OK = /^(x-authorization-appcard|appcard-[\w-]+|authorization|accept|content-type|user-agent)$/i;
 
+// This endpoint forwards real, captured AppCard Authorization/AppCard-* headers
+// to whatever URL it's given. https-only isn't enough on its own — without a
+// host check, a caller with any real credentials in hand could point `url` at a
+// server they control and have this endpoint exfiltrate them there. Restrict
+// replay targets to AppCard's own infrastructure; NTR_REPLAY_HOST_SUFFIX (comma
+// separated) extends the list for staging/other environments if needed.
+const REPLAY_HOST_SUFFIXES = (process.env.NTR_REPLAY_HOST_SUFFIX || "appcard.com")
+  .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+function replayHostAllowed(hostname) {
+  const h = String(hostname || "").toLowerCase();
+  return REPLAY_HOST_SUFFIXES.some((suf) => h === suf || h.endsWith("." + suf));
+}
+
 app.post("/api/http-replay", async (req, res) => {
   const { url, headers } = req.body || {};
   if (!url) return res.status(400).json({ error: "url is required" });
@@ -550,6 +580,10 @@ app.post("/api/http-replay", async (req, res) => {
   }
   if (target.protocol !== "https:")
     return res.status(400).json({ error: "only https URLs may be replayed" });
+  if (!replayHostAllowed(target.hostname))
+    return res.status(400).json({
+      error: `refusing to replay credentials to "${target.hostname}" — set NTR_REPLAY_HOST_SUFFIX to allow it`,
+    });
 
   const fwd = {};
   for (const [k, v] of Object.entries(headers || {})) {
@@ -1413,6 +1447,19 @@ async function executeRun(run, flows, serial, target = "ntr") {
   const runDir = path.join(RUNS_DIR, run.id);
   await fs.mkdir(runDir, { recursive: true });
 
+  // The between-steps cancellation check (see the flows loop below and
+  // engine.js's isCancelled) only fires once the current step's own wait
+  // elapses. A pathological flow — or a hand-edited flow JSON with an
+  // oversized timeout — could otherwise hold this run, and its per-device 409
+  // lock, "running" far longer than intended. Force a stop past a hard
+  // ceiling regardless of what any individual step is doing.
+  const watchdog = setTimeout(() => {
+    if (run.status === "running") {
+      run.cancelRequested = true;
+      console.warn(`  [watchdog] run ${run.id} exceeded ${RUN_MAX_MS}ms — requesting stop`);
+    }
+  }, RUN_MAX_MS);
+
   // The driver is the single target abstraction the run talks to (see driver.js):
   // the NTR terminal bound to a serial, or a web browser for web flows.
   const driver = createDriver({ target, serial });
@@ -1554,6 +1601,7 @@ async function executeRun(run, flows, serial, target = "ntr") {
     /* ignore */
   }
   } finally {
+    clearTimeout(watchdog);
     // Release the target (web: close the browser so headed Chrome never leaks
     // between runs). NTR has no teardown, so endRun is optional.
     try { await driver.endRun?.(); } catch { /* ignore */ }
