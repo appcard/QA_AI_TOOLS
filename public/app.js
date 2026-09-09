@@ -2035,8 +2035,9 @@ async function runSelected() {
 }
 function setRunActive(active) {
   $("#runBtn").disabled = active;
-  $("#stopBtn").classList.toggle("hidden", !active);
-  $("#stopBtn").disabled = false;
+  // Stays visible either way — greyed out (rather than hidden) when there's
+  // nothing to stop, so the control doesn't jump around in the layout.
+  $("#stopBtn").disabled = !active;
   if (active) startLiveMirror(); else { stopLiveMirror(); stopRepeatStatus(); }
 }
 
