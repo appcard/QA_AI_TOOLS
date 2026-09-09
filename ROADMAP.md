@@ -31,6 +31,9 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 - [x] **Per-physical-device UI dump queue** (`ro.serialno`) — parallel terminals OK; USB+Wi-Fi same unit still serialized
 - [x] Login phone no longer hardcoded — **`NTR_LOGIN_PHONE`** env maps to `{{phone}}`
 
+### Phase A (partial) — 2026-09-09
+- [x] `git init` + initial commit (sensitive paths gitignored)
+
 **Explicitly deferred (still valuable, not blocking):** full split of `server/index.js` (~1.5k lines) and `public/app.js` (~4.2k lines) into modules.
 
 ---
@@ -39,7 +42,7 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 
 | Item | Why |
 |------|-----|
-| `git init` + first commit (respect `.gitignore`) | History, blame, safe reverts |
+| ~~`git init` + first commit~~ **done 2026-09-09** | History, blame, safe reverts |
 | Rename folder `autumation` to `automation` when convenient | Fewer typos in scripts/docs |
 | Document "do not commit `runs/` / snapshots" in onboarding | PII / merchant config |
 | Optional: relocate `config-snapshots.json` off the repo tree | Sensitive payloads |
