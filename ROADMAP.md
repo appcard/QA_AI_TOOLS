@@ -36,6 +36,7 @@ Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla S
 
 ### Phase C (partial) — 2026-09-09
 - [x] `validateScreen` on save + API 400 details + tests
+- [x] UI validation banners + list badges; `POST /api/validate/flow|screen`; validate-on-load warnings
 
 **Explicitly deferred (still valuable, not blocking):** full split of `server/index.js` (~1.5k lines) and `public/app.js` (~4.2k lines) into modules.
 

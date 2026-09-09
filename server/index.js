@@ -17,6 +17,7 @@ import { runFlow } from "./engine.js";
 import { createDriver } from "./driver.js";
 import { buildXlsx } from "./xlsx.js";
 import { pruneRuns } from "./retention.js";
+import { validateFlow, validateScreen } from "./flow-validate.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -785,6 +786,14 @@ app.delete("/api/folders/:id", async (req, res) => {
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
+});
+
+// ---------- Validation (read-only; does not persist) ----------
+app.post("/api/validate/flow", (req, res) => {
+  res.json(validateFlow(req.body || {}));
+});
+app.post("/api/validate/screen", (req, res) => {
+  res.json(validateScreen(req.body || {}));
 });
 
 // ---------- Flow CRUD ----------

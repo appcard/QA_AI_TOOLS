@@ -469,3 +469,32 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border); padding: 10px 18px; border-radius: 8px; z-index: 100; }
 .toast.hidden { display: none; }
 .toast.err { border-color: var(--red); color: var(--red); }
+
+/* Validation banners (flow / screen editors) */
+.validation-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--red);
+  background: rgba(229,72,77,.12);
+  color: var(--red);
+  font-size: 13px;
+}
+.validation-banner.warn {
+  border-color: #d4a017;
+  background: rgba(212,160,23,.12);
+  color: #e6c35c;
+}
+.validation-banner .validation-title { font-weight: 700; margin-bottom: 6px; }
+.validation-banner ul { margin: 0; padding-inline-start: 18px; }
+.validation-banner li { margin: 2px 0; }
+.validation-host:empty { display: none; }
+.fname .val-badge {
+  display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; letter-spacing: .04em;
+  background: rgba(212,160,23,.2); color: #e6c35c; vertical-align: middle;
+}
+.screen-card .val-badge {
+  position: absolute; top: 8px; inset-inline-end: 8px; padding: 2px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; background: rgba(212,160,23,.85); color: #1a1400;
+}

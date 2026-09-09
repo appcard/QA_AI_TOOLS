@@ -20,6 +20,7 @@ const state = {
   sectionFilter: null, // null = all, "__ungrouped__" = no section, else a section name
   screenLang: "en", // language shown in the screen editor (en | es)
   pools: [], // number pools
+  validation: { flows: {}, screens: {} }, // id -> { ok, errors } from /api/validate/*
   editingPoolId: null,
   // live logcat: pkg = package filter (null/"" = all apps), pids = resolved processes for it
   // mode: which of the three views is on screen — see setLogMode.
@@ -114,8 +115,69 @@ async function api(path, opts = {}) {
   const tok = apiToken();
   if (tok) headers.set("X-NTR-Token", tok);
   const r = await fetch(path, { ...opts, headers });
-  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || r.statusText); }
+  if (!r.ok) {
+    const body = await r.json().catch(() => ({}));
+    const err = new Error(body.error || r.statusText);
+    err.status = r.status;
+    err.details = body.details;
+    throw err;
+  }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r;
+}
+
+function validationBanner(errors, { tone = "err" } = {}) {
+  const box = el("div", "validation-banner" + (tone === "warn" ? " warn" : ""));
+  box.appendChild(el("div", "validation-title", tone === "warn" ? "Validation warnings on load" : "Cannot save — fix these:"));
+  const ul = document.createElement("ul");
+  for (const msg of errors || []) {
+    const li = document.createElement("li");
+    li.textContent = msg;
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+  return box;
+}
+
+async function checkFlow(flow) {
+  return api("/api/validate/flow", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(flow || {}),
+  });
+}
+async function checkScreen(screen) {
+  return api("/api/validate/screen", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(screen || {}),
+  });
+}
+
+async function refreshFlowValidations() {
+  const map = {};
+  await Promise.all(
+    (state.flows || []).map(async (f) => {
+      if (!f?.id) return;
+      try { map[f.id] = await checkFlow(f); }
+      catch { map[f.id] = { ok: false, errors: ["Could not validate"] }; }
+    })
+  );
+  state.validation.flows = map;
+  renderFlowList();
+  if (typeof renderRunFlowList === "function") renderRunFlowList();
+}
+
+async function refreshScreenValidations() {
+  const map = {};
+  await Promise.all(
+    (state.screens || []).map(async (s) => {
+      if (!s?.id) return;
+      try { map[s.id] = await checkScreen(s); }
+      catch { map[s.id] = { ok: false, errors: ["Could not validate"] }; }
+    })
+  );
+  state.validation.screens = map;
+  if (typeof renderScreensGallery === "function") renderScreensGallery();
 }
 
 // ---------- Devices ----------
@@ -567,6 +629,7 @@ async function loadFlows() {
   state.folders = folders;
   renderFlowList();
   renderRunFlowList();
+  refreshFlowValidations(); // warn badges; does not block the list
 }
 
 // Tree helpers — flows/folders are small lists, so we just recompute on demand.
@@ -664,7 +727,15 @@ function flowNode(flow, depth) {
   li.style.paddingLeft = 12 + depth * 14 + "px";
   li.draggable = true;
   li.title = flow.name;
-  li.appendChild(el("div", "fname", flow.name));
+  const fname = el("div", "fname");
+  fname.appendChild(document.createTextNode(flow.name));
+  const fv = state.validation?.flows?.[flow.id];
+  if (fv && fv.ok === false) {
+    const b = el("span", "val-badge", "!");
+    b.title = (fv.errors || []).join("\n");
+    fname.appendChild(b);
+  }
+  li.appendChild(fname);
   li.appendChild(el("div", "fmeta", `${flow.steps?.length || 0} steps · ${flow.appId || "no app"}`));
   li.onclick = () => selectFlow(flow.id);
   li.ondragstart = (e) => {
@@ -871,6 +942,14 @@ function renderEditor() {
   }
   head.appendChild(actions);
   wrap.appendChild(head);
+
+  const bannerHost = el("div", "validation-host");
+  wrap.appendChild(bannerHost);
+  checkFlow(f).then((r) => {
+    if (!state.current || state.current !== f) return;
+    bannerHost.replaceChildren();
+    if (!r.ok) bannerHost.appendChild(validationBanner(r.errors, { tone: "warn" }));
+  }).catch(() => {});
 
   const grid = el("div", "editor-grid");
   grid.appendChild(field("Name", inputFor("name", f.name)));
@@ -1095,7 +1174,15 @@ async function saveCurrent() {
     await loadFlows();
     renderEditor();
     toast("Saved");
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+    const host = $("#flowEditor")?.querySelector(".validation-host");
+    if (host) {
+      host.replaceChildren();
+      if (e.details?.length) host.appendChild(validationBanner(e.details, { tone: "err" }));
+      else host.appendChild(validationBanner([e.message], { tone: "err" }));
+    }
+  }
 }
 async function deleteCurrent() {
   if (!state.current.id) return;
@@ -1359,6 +1446,7 @@ async function inspectSave() {
 async function loadScreens() {
   try { state.screens = await api("/api/screens"); }
   catch { state.screens = []; }
+  refreshScreenValidations();
 }
 // Full-size image viewer (lightbox). Click anywhere / Esc to close.
 function openLightbox(src) {
@@ -1656,7 +1744,14 @@ function screenCard(s) {
   card.appendChild(thumb);
   card.appendChild(el("div", "screen-item-name", s.name));
   card.appendChild(el("div", "screen-item-sum", screenSummary(s)));
-  card.onclick = () => { state.editingScreen = JSON.parse(JSON.stringify(s)); renderScreenEditor(state.editingScreen); markSelectedScreen(); };
+  const sv = state.validation?.screens?.[s.id];
+    if (sv && sv.ok === false) {
+      const b = el("span", "val-badge", "!");
+      b.title = (sv.errors || []).join("\n");
+      card.style.position = "relative";
+      card.appendChild(b);
+    }
+    card.onclick = () => { state.editingScreen = JSON.parse(JSON.stringify(s)); renderScreenEditor(state.editingScreen); markSelectedScreen(); };
   return card;
 }
 function markSelectedScreen() {
@@ -1672,6 +1767,14 @@ function renderScreenEditor(screen) {
   const col = $("#screenEditCol");
   col.innerHTML = "";
   if (!screen) { col.appendChild(el("div", "empty-state", "Select a screen or create a new one.")); return; }
+
+  const bannerHost = el("div", "validation-host");
+  col.appendChild(bannerHost);
+  checkScreen(screen).then((r) => {
+    if (state.editingScreen !== screen) return;
+    bannerHost.replaceChildren();
+    if (!r.ok) bannerHost.appendChild(validationBanner(r.errors, { tone: "warn" }));
+  }).catch(() => {});
 
   const nameField = el("div", "field");
   nameField.appendChild(el("label", null, "Screen name"));
@@ -1821,7 +1924,16 @@ async function saveScreen(screen) {
     markSelectedScreen();
     toast("Screen saved");
     return state.editingScreen;
-  } catch (e) { toast(e.message, true); return null; }
+  } catch (e) {
+    toast(e.message, true);
+    const host = $("#screenEditCol")?.querySelector(".validation-host");
+    if (host) {
+      host.replaceChildren();
+      if (e.details?.length) host.appendChild(validationBanner(e.details, { tone: "err" }));
+      else host.appendChild(validationBanner([e.message], { tone: "err" }));
+    }
+    return null;
+  }
 }
 // Capture the device's current screen as this screen's reference picture (per language).
 async function captureScreenshot(screen, lang = "en") {
