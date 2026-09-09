@@ -1,0 +1,27 @@
+{
+  "name": "Mobile - Skip",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Enter Mobile",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Skip"
+        }
+      ]
+    }
+  ],
+  "id": "mobile-skip",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.649Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapText",
+      "value": "Skip",
+      "screen": "Enter Mobile"
+    }
+  ]
+}

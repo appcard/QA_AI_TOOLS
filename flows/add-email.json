@@ -1,0 +1,59 @@
+{
+  "name": "Add E-mail",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "example.com"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Add E-mail",
+      "wait": {
+        "type": "screen",
+        "screenId": "add-email-screen",
+        "timeout": 15000
+      },
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Enter E-mail Address"
+        },
+        {
+          "type": "inputText",
+          "value": "{{email}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    }
+  ],
+  "id": "add-email",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.633Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Enter E-mail Address",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "inputText",
+      "value": "{{email}}",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Add E-mail"
+    }
+  ]
+}

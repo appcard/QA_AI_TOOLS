@@ -1,0 +1,73 @@
+{
+  "name": "Account Setup - Name",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "firstName",
+      "type": "firstName"
+    },
+    {
+      "name": "lastName",
+      "type": "lastName"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Account Setup",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "First name"
+        },
+        {
+          "type": "inputText",
+          "value": "{{firstName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Last name"
+        },
+        {
+          "type": "inputText",
+          "value": "{{lastName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    }
+  ],
+  "id": "account-setup-name",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.630Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapText",
+      "value": "First name",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{firstName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Last name",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{lastName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Account Setup"
+    }
+  ]
+}

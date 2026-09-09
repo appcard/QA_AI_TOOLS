@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NTR Automation</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">NTR&nbsp;<span>Automation</span></div>
+      <div class="device-bar">
+        <label>Device</label>
+        <select id="deviceSelect"><option value="">No device</option></select>
+        <span id="deviceMeta" class="device-meta"></span>
+        <button id="refreshDevices" class="icon-btn" title="Refresh devices">&#x21bb;</button>
+        <button id="renameDevice" class="icon-btn" title="Name this device">&#9998;</button>
+        <button id="wirelessBtn" class="btn small" title="Run the terminal over Wi-Fi instead of a USB cable">&#128246; Wireless</button>
+        <span id="wsStatus" class="ws-dot" title="Live connection"></span>
+        <button id="screenshotBtn" class="btn small" title="Save a PNG of both terminal screens: the main LCD as captured, and the mini LCD drawn from its view tree (adb cannot capture that panel).">&#128248; Screenshot</button>
+        <button id="restartApp" class="btn small" title="Restart the server to load code changes">&#x27f3; Restart</button>
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-view="flows">Flows</button>
+        <button class="tab" data-view="screens">Screens</button>
+        <button class="tab" data-view="run">Run</button>
+        <button class="tab" data-view="logs">Logs</button>
+        <button class="tab" data-view="history">History</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- FLOWS -->
+      <section id="view-flows" class="view active">
+        <aside class="flow-list">
+          <div class="list-head">
+            <span>Flows</span>
+            <div class="editor-actions">
+              <button id="newFolder" class="btn small">+ Folder</button>
+              <button id="newFlow" class="btn small">+ New</button>
+            </div>
+          </div>
+          <input id="flowSearch" class="list-search" type="search" placeholder="Search flows…" />
+          <ul id="flowItems"></ul>
+        </aside>
+        <div class="flow-editor" id="flowEditor">
+          <div class="empty-state">Select a flow or create a new one.</div>
+        </div>
+      </section>
+
+      <!-- SCREENS -->
+      <section id="view-screens" class="view">
+        <aside class="sections-side">
+          <div class="list-head">
+            <span>Sections</span>
+            <button id="addSection" class="btn small">+ Add</button>
+          </div>
+          <ul id="sectionsList" class="sections-list"></ul>
+        </aside>
+        <div class="screens-main">
+          <div class="list-head">
+            <span>Screens</span>
+            <div class="editor-actions">
+              <input id="screenSearch" class="screen-search" placeholder="Filter…" />
+              <button id="newScreen" class="btn small primary">+ New screen</button>
+            </div>
+          </div>
+          <div id="screensGallery" class="screens-gallery"></div>
+        </div>
+        <aside class="screen-edit-col" id="screenEditCol">
+          <div class="empty-state">Select a screen or create a new one.</div>
+        </aside>
+      </section>
+
+      <!-- RUN -->
+      <section id="view-run" class="view">
+        <aside class="run-select">
+          <div class="list-head"><span>Select flows to run</span></div>
+          <input id="runSearch" class="list-search" type="search" placeholder="Search flows…" />
+          <ul id="runFlowItems"></ul>
+          <div class="run-repeat">
+            <label for="runRepeat">Repeat</label>
+            <input id="runRepeat" type="number" min="1" max="1000" value="1" />
+            <span>time(s)</span>
+          </div>
+          <button id="runBtn" class="btn primary block">Run on device</button>
+          <button id="stopBtn" class="btn danger block hidden">■ Stop run</button>
+          <button id="clearRunBtn" class="btn small block">Clear output</button>
+          <div id="liveMirror" class="live-mirror hidden">
+            <div class="live-mirror-head"><span class="live-dot"></span> Live device</div>
+            <img id="liveMirrorImg" alt="Live device screen" />
+            <!-- The second screen, under the main one. Drawn from the view tree the
+                 run already dumps: adb cannot capture this panel. -->
+            <div id="liveMini" class="live-mini">
+              <div class="live-mini-head">Mini LCD · drawn from the last UI read</div>
+            </div>
+          </div>
+        </aside>
+        <!-- Widen the aside (and with it the live device view) by dragging. -->
+        <div id="runResizer" class="logs-resizer" title="Drag to resize the live device view · double-click to reset"></div>
+        <div class="run-output" id="runOutput">
+          <div class="empty-state">Pick one or more flows and press Run.</div>
+        </div>
+        <button id="jumpLatestBtn" class="jump-latest hidden">↓ Jump to latest</button>
+      </section>
+
+      <!-- LOGS -->
+      <section id="view-logs" class="view">
+        <div class="logs-wrap">
+          <div class="logs-toolbar">
+            <span id="logsModes" class="logs-modes">
+              <button class="mode-btn" data-mode="actions" title="A readable timeline: what the flow did on the terminal, plus the calls, restarts and errors the terminal reported">User actions</button>
+              <button class="mode-btn" data-mode="app" title="Raw logcat for the app in the App box, at the chosen level, minus the excluded tags">App log</button>
+              <button class="mode-btn" data-mode="full" title="Raw logcat for every process on the device — no app filter, no level filter, no exclusions">Full log</button>
+            </span>
+            <button id="logsToggle" class="btn primary">▶ Start</button>
+            <span id="logsDot" class="ws-dot" title="Logcat stream"></span>
+            <label class="logs-level-lbl logs-when-pkg">App
+              <input id="logsPackage" class="logs-pkg" placeholder="package (blank = all apps)" value="com.appcard.androidterminal" />
+              <button id="logsPkgCurrent" class="btn small" title="Use the app currently open on the device">⊙</button>
+            </label>
+            <span id="logsPkgStatus" class="logs-pkg-status logs-when-pkg"></span>
+            <label class="logs-level-lbl logs-when-raw">Level
+              <select id="logsLevel">
+                <option value="all">All</option>
+                <option value="V">Verbose+</option>
+                <option value="D">Debug+</option>
+                <option value="I" selected>Info+</option>
+                <option value="W">Warn+</option>
+                <option value="E">Error+</option>
+              </select>
+            </label>
+            <input id="logsFilter" class="list-search logs-when-raw" type="search" placeholder="Filter — hide non-matching…" />
+            <span class="logs-find">
+              <input id="logsSearch" class="list-search" type="search" placeholder="Search logs — highlight…" />
+              <span id="logsSearchCount" class="logs-find-count"></span>
+              <button id="logsSearchPrev" class="btn small" title="Previous match (Shift+Enter)">↑</button>
+              <button id="logsSearchNext" class="btn small" title="Next match (Enter)">↓</button>
+            </span>
+            <input id="logsExclude" class="list-search logs-when-raw" type="search" placeholder="Hide lines containing…"
+                   title="Comma-separated. Matching lines are dropped as they arrive, so noise doesn't fill the buffer. Tip: double-click any line to hide its tag."
+                   value="System.out, MALI, NativeCrypto, Glide, W Resources" />
+            <label class="logs-auto" title="Poll the mini LCD's view tree while streaming, so its changes appear in the timeline. Pauses automatically during a run — the engine reports them from its own dumps.">
+              <input type="checkbox" id="logsMiniWatch" checked /> Mini screen</label>
+            <label class="logs-auto"><input type="checkbox" id="logsAutoscroll" checked /> Autoscroll</label>
+            <span id="logsCount" class="logs-count">0 lines</span>
+            <button id="logsLoadBuffer" class="btn small" title="Parse what is already in the device log buffer (e.g. a login from before you pressed Start)">⭯ Load buffer</button>
+            <button id="logsClear" class="btn small">Clear</button>
+            <button id="sessionToggle" class="btn small" title="Show/hide the parsed session panel">⇔ Session</button>
+          </div>
+          <div class="logs-split">
+            <div id="logsOutput" class="logs-output">
+              <div class="empty-state">Select a device and press Start to stream logcat from the NTR.</div>
+            </div>
+            <div id="logsResizer" class="logs-resizer" title="Drag to resize · double-click to reset"></div>
+            <aside id="sessionPanel" class="session-panel">
+              <div class="session-head">
+                <span>Session data</span>
+                <span id="sessionMeta" class="session-meta"></span>
+                <button id="sessionFetchAll" class="btn small hidden" title="Re-request every truncated payload from the backend using the terminal's own credentials">Fetch all full</button>
+                <button id="deviceReloadConfig" class="btn small" title="Restart the terminal app so it pulls fresh configuration from the backend. Ends any session on screen.">⟳ Reload on NTR</button>
+              </div>
+              <div class="session-find">
+                <input id="sessionSearch" class="list-search" type="search" placeholder="Search session data…" />
+                <span id="sessionSearchCount" class="logs-find-count"></span>
+                <button id="sessionSearchPrev" class="btn small" title="Previous match (Shift+Enter)">↑</button>
+                <button id="sessionSearchNext" class="btn small" title="Next match (Enter)">↓</button>
+              </div>
+              <div id="sessionBody" class="session-body">
+                <div class="empty-state">Log a customer in on the terminal — the catalog and configuration the NTR fetches will be parsed here.</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORY -->
+      <section id="view-history" class="view">
+        <div class="history-wrap">
+          <div class="list-head"><span>Run history</span>
+            <div class="editor-actions">
+              <button id="refreshHistory" class="btn small">Refresh</button>
+              <button id="exportHistory" class="btn small">Export Excel</button>
+              <button id="clearHistory" class="btn small danger">Clear history</button>
+            </div>
+          </div>
+          <div id="historyList"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Folder editor modal -->
+    <div id="folderModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-head"><span id="folderModalTitle">New folder</span><button class="icon-btn" data-close>&times;</button></div>
+        <div class="modal-body">
+          <label>Folder name</label>
+          <input id="folderName" placeholder="e.g. Smoke tests" />
+          <label>Parent folder</label>
+          <select id="folderParent"></select>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Cancel</button>
+          <button id="folderSave" class="btn primary">Save folder</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step editor modal -->
+    <div id="stepModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-head"><span id="stepModalTitle">Add step</span><button class="icon-btn" data-close>&times;</button></div>
+        <div class="modal-body">
+          <label>Type</label>
+          <select id="stepType"></select>
+          <div id="stepFields" class="step-fields"></div>
+          <label>Then assert screen (optional)</label>
+          <select id="stepExpectScreen"></select>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Cancel</button>
+          <button id="stepSave" class="btn primary">Save step</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspector modal -->
+    <div id="inspectModal" class="modal hidden">
+      <div class="modal-box wide">
+        <div class="modal-head">
+          <span>Build flow from screen</span>
+          <div class="inspect-actions">
+            <label class="live-toggle" title="Clicks also tap the real device so it navigates as you build"><input type="checkbox" id="liveTap" /> Live tap</label>
+            <button id="inspectRefresh" class="btn small">🔄 Refresh screen</button>
+            <button class="icon-btn" data-close>&times;</button>
+          </div>
+        </div>
+        <div class="modal-body inspect-body">
+          <div class="screen-wrap" id="screenWrap">
+            <img id="screenImg" alt="device screen" />
+            <div id="elementOverlay" class="overlay"></div>
+          </div>
+          <div class="inspect-side">
+            <p class="hint">Operate the device to reach a screen, press <b>Refresh</b>, then click an element to capture it as a step. Add a short description for each action, then <b>Save flow</b>.</p>
+            <div id="inspectList" class="inspect-list"></div>
+            <div class="inspect-foot">
+              <button id="inspectSave" class="btn primary">Save flow</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Number pools modal -->
+    <div id="poolsModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-head"><span>Number pools</span><button class="icon-btn" data-close>&times;</button></div>
+        <div class="modal-body">
+          <p class="hint">Each pool hands out the next unused number in its range on every run (the cursor is saved), so tests never reuse a number.</p>
+          <div id="poolsList" class="pools-list"></div>
+          <hr class="sep" />
+          <label id="poolFormTitle">New pool</label>
+          <input id="poolName" placeholder="name (e.g. Signup phones)" />
+          <div class="pool-range">
+            <input id="poolStart" placeholder="start (e.g. 5551230000)" />
+            <input id="poolEnd" placeholder="end (e.g. 5551239999)" />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Close</button>
+          <button id="poolSave" class="btn primary">Create pool</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Device name modal -->
+    <div id="deviceNameModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-head"><span>Name this device</span><button class="icon-btn" data-close>&times;</button></div>
+        <div class="modal-body">
+          <p class="hint" id="deviceNameTarget"></p>
+          <input id="deviceNameInput" placeholder="e.g. Lane 3, QA bench" maxlength="60" />
+          <p class="hint">
+            The name belongs to the terminal itself, not to the connection — it stays put whether the
+            unit is on a cable or on Wi-Fi, and through an IP change.
+          </p>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Cancel</button>
+          <button id="deviceNameClear" class="btn">Clear name</button>
+          <button id="deviceNameSave" class="btn primary">Save name</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wireless (adb over TCP/IP) modal -->
+    <div id="wirelessModal" class="modal hidden">
+      <div class="modal-box">
+        <div class="modal-head"><span>Wireless terminals</span><button class="icon-btn" data-close>&times;</button></div>
+        <div class="modal-body">
+          <p class="hint">
+            Pair a terminal once over USB and it stays reachable over the network — the cable is only
+            needed for that first step. Paired terminals are reconnected automatically when they come
+            back online (after a reboot, keep them on the same Wi-Fi as this PC).
+          </p>
+          <div id="wirelessKnown" class="pools-list"></div>
+          <hr class="sep" />
+          <label>Pair the terminal that is plugged in</label>
+          <p class="hint" id="wirelessPairHint">Select the USB device in the top bar first.</p>
+          <input id="wirelessPairName" placeholder="name (optional, e.g. Lane 3)" maxlength="60" />
+          <button id="wirelessPair" class="btn primary">&#128246; Pair over Wi-Fi</button>
+          <hr class="sep" />
+          <label>Or find terminals on this network</label>
+          <p class="hint">Scans this PC's subnet for terminals already listening for adb (port <span id="wirelessScanPort">5555</span>).</p>
+          <button id="wirelessScan" class="btn">&#128269; Scan network</button>
+          <div id="wirelessFound" class="pools-list"></div>
+          <hr class="sep" />
+          <label>Or connect by address</label>
+          <div class="pool-range">
+            <input id="wirelessHost" placeholder="terminal IP (e.g. 192.168.1.42)" />
+            <input id="wirelessPort" placeholder="5555" />
+          </div>
+          <input id="wirelessConnectName" placeholder="name (optional)" maxlength="60" />
+          <button id="wirelessConnect" class="btn">Connect</button>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Configuration diff after a device reload -->
+    <div id="configDiffModal" class="modal hidden">
+      <div class="modal-box wide">
+        <div class="modal-head">
+          <span id="configDiffTitle">Configuration changes</span>
+          <button class="icon-btn" data-close>&times;</button>
+        </div>
+        <div class="modal-body">
+          <div id="configDiffBody"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" data-close>Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image lightbox -->
+    <div id="lightbox" class="lightbox hidden">
+      <img id="lightboxImg" alt="screen preview" />
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

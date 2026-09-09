@@ -1,0 +1,16 @@
+{
+  "name": "ntr-automation",
+  "version": "1.0.0",
+  "description": "UI-driven flow automation for NTR Android terminal devices (ADB-based).",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/**/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "playwright": "^1.61.1",
+    "ws": "^8.18.0"
+  }
+}

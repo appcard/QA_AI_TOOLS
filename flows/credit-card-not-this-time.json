@@ -1,0 +1,27 @@
+{
+  "name": "Credit Card - Not this time",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Credit Card",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dismiss_button"
+        }
+      ]
+    }
+  ],
+  "id": "credit-card-not-this-time",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.635Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dismiss_button",
+      "screen": "Credit Card"
+    }
+  ]
+}

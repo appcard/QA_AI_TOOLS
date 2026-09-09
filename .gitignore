@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Runtime artifacts (may contain phones, merchant config, screenshots)
+runs/
+config-snapshots.json
+*.log
+server-run.log
+server-run.err
+
+# Local device pairing / names (machine-specific)
+wireless-devices.json
+device-names.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Large generated installers (rebuild via macos/make-self-installer.mjs)
+install-ntr-macos.command
+macos/ntr-automation-macos.zip
+
+test/fixtures/_number-pools.bak.json
+
+
+# Local tooling / one-off exports
+.claude/
+ntr-run-history-export.xlsx.zip
+*.xlsx.zip
+
+# Screen reference images can be large; keep definitions in flows/_screens.json
+# Uncomment the next line if you prefer not to version PNGs:
+# screen-shots/
+

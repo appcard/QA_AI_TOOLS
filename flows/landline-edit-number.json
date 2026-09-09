@@ -1,0 +1,27 @@
+{
+  "name": "Landline - Edit number",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Landline",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Edit number"
+        }
+      ]
+    }
+  ],
+  "id": "landline-edit-number",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.644Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapText",
+      "value": "Edit number",
+      "screen": "Landline"
+    }
+  ]
+}

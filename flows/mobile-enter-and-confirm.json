@@ -1,0 +1,42 @@
+{
+  "name": "Mobile - Enter & Confirm",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "mobile",
+      "pool": "enroll-phones"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Mobile",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{mobile}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    }
+  ],
+  "id": "mobile-enter-and-confirm",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.648Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{mobile}}",
+      "screen": "Enter Mobile"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Mobile"
+    }
+  ]
+}

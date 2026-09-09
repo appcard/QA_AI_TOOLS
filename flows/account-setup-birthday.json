@@ -1,0 +1,87 @@
+{
+  "name": "Account Setup - Birthday",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "month",
+      "type": "month"
+    },
+    {
+      "name": "day",
+      "type": "day",
+      "min": 1,
+      "max": 9
+    }
+  ],
+  "screens": [
+    {
+      "name": "Birthday",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerMonth",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{month}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerDay",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{day}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    }
+  ],
+  "id": "account-setup-birthday",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.629Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerMonth",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{month}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerDay",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{day}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Birthday"
+    }
+  ]
+}

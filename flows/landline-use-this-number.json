@@ -1,0 +1,27 @@
+{
+  "name": "Landline - Use this number",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Landline",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Use this number"
+        }
+      ]
+    }
+  ],
+  "id": "landline-use-this-number",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.645Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapText",
+      "value": "Use this number",
+      "screen": "Landline"
+    }
+  ]
+}

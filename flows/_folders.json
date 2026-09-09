@@ -1,0 +1,23 @@
+[
+  {
+    "id": "ntr",
+    "name": "NTR",
+    "parentId": null,
+    "createdAt": "2026-07-07T05:49:46.850Z",
+    "updatedAt": "2026-07-07T05:49:46.850Z"
+  },
+  {
+    "id": "login-flows",
+    "name": "Login Flows",
+    "parentId": "ntr",
+    "createdAt": "2026-07-07T06:08:51.831Z",
+    "updatedAt": "2026-07-07T06:08:51.831Z"
+  },
+  {
+    "id": "user-enrollment",
+    "name": "User Enrollment",
+    "parentId": "ntr",
+    "createdAt": "2026-07-09T12:11:39.162Z",
+    "updatedAt": "2026-07-09T12:11:39.162Z"
+  }
+]

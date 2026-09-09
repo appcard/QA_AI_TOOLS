@@ -1,0 +1,20 @@
+[
+  {
+    "id": "signup-phones",
+    "name": "Signup phones",
+    "start": "2252000000",
+    "end": "2259999999",
+    "next": 2252000015,
+    "createdAt": "2026-07-07T13:52:55.357Z",
+    "updatedAt": "2026-07-16T05:56:28.147Z"
+  },
+  {
+    "id": "enroll-phones",
+    "name": "Enroll phones",
+    "start": "5725500000",
+    "end": "5725559999",
+    "next": 5725500488,
+    "createdAt": "2026-07-16T00:00:00.000Z",
+    "updatedAt": "2026-09-03T08:35:00.614Z"
+  }
+]

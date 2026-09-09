@@ -1,0 +1,236 @@
+[
+  {
+    "id": "keypad",
+    "name": "Keypad",
+    "match": [
+      {
+        "by": "id",
+        "value": "view_welcome_keypad"
+      }
+    ],
+    "createdAt": "2026-07-07T11:28:41.090Z",
+    "updatedAt": "2026-07-07T13:37:28.685Z",
+    "image": "/screen-shots/keypad.png",
+    "section": "Login",
+    "images": {
+      "en": "/screen-shots/keypad-en.png",
+      "es": "/screen-shots/keypad-es.png"
+    }
+  },
+  {
+    "id": "coupons",
+    "name": "Coupons",
+    "match": [
+      {
+        "by": "text",
+        "value": "Featured Savings"
+      }
+    ],
+    "createdAt": "2026-07-07T11:28:41.263Z",
+    "updatedAt": "2026-07-07T12:24:04.828Z",
+    "image": "/screen-shots/coupons.png",
+    "section": "Coupon flow"
+  },
+  {
+    "id": "status-screen",
+    "name": "Status Screen",
+    "section": "Rewards",
+    "match": [
+      {
+        "by": "id",
+        "value": "com.appcard.androidterminal:id/expanded_header_root"
+      }
+    ],
+    "createdAt": "2026-07-07T13:02:18.709Z",
+    "updatedAt": "2026-07-09T07:07:49.223Z",
+    "image": "/screen-shots/status-screen.png"
+  },
+  {
+    "id": "coupons-screen",
+    "name": "Coupons screen",
+    "section": "Coupons",
+    "match": [],
+    "createdAt": "2026-07-07T13:03:02.711Z",
+    "updatedAt": "2026-07-07T13:03:05.697Z",
+    "image": "/screen-shots/coupons-screen.png"
+  },
+  {
+    "id": "redeem-history",
+    "name": "Redeem History",
+    "section": "Rewards",
+    "match": [],
+    "createdAt": "2026-07-07T13:07:40.199Z",
+    "updatedAt": "2026-07-07T13:07:44.239Z",
+    "image": "/screen-shots/redeem-history.png"
+  },
+  {
+    "id": "keypad-with-phone-number",
+    "name": "Keypad with phone number",
+    "section": "Login",
+    "match": [],
+    "createdAt": "2026-07-07T13:08:36.982Z",
+    "updatedAt": "2026-07-07T13:08:53.465Z",
+    "image": "/screen-shots/keypad-with-phone-number.png"
+  },
+  {
+    "id": "land-line-screen",
+    "name": "Land Line Screen",
+    "section": "Login",
+    "match": [],
+    "createdAt": "2026-07-07T13:09:14.039Z",
+    "updatedAt": "2026-07-07T13:41:50.701Z",
+    "image": "/screen-shots/land-line-screen.png",
+    "images": {
+      "es": "/screen-shots/land-line-screen-es.png"
+    }
+  },
+  {
+    "id": "land-line-to-mobile",
+    "name": "Land line to mobile",
+    "section": "Login",
+    "match": [],
+    "createdAt": "2026-07-07T13:09:34.684Z",
+    "updatedAt": "2026-07-07T13:09:35.309Z",
+    "image": "/screen-shots/land-line-to-mobile.png"
+  },
+  {
+    "id": "add-email-screen",
+    "name": "Add Email Screen",
+    "section": "New User Flow",
+    "match": [
+      {
+        "by": "id",
+        "value": "com.appcard.androidterminal:id/view_email_title"
+      }
+    ],
+    "createdAt": "2026-07-07T13:28:05.688Z",
+    "updatedAt": "2026-07-07T13:28:06.557Z",
+    "image": "/screen-shots/add-email-screen.png"
+  },
+  {
+    "id": "first-and-last-name",
+    "name": "First and Last name",
+    "section": "New User Flow",
+    "match": [],
+    "createdAt": "2026-07-07T13:28:34.912Z",
+    "updatedAt": "2026-07-07T13:28:35.540Z",
+    "image": "/screen-shots/first-and-last-name.png"
+  },
+  {
+    "id": "birth-date-screen",
+    "name": "Birth Date screen",
+    "section": "New User Flow",
+    "match": [],
+    "createdAt": "2026-07-07T13:28:54.961Z",
+    "updatedAt": "2026-07-07T13:28:55.574Z",
+    "image": "/screen-shots/birth-date-screen.png"
+  },
+  {
+    "id": "zip-code",
+    "name": "Zip Code",
+    "section": "New User Flow",
+    "match": [],
+    "createdAt": "2026-07-07T13:29:08.712Z",
+    "updatedAt": "2026-07-07T13:29:09.352Z",
+    "image": "/screen-shots/zip-code.png"
+  },
+  {
+    "id": "credit-card-email",
+    "name": "Credit Card email",
+    "section": "Credit Cards",
+    "match": [],
+    "createdAt": "2026-07-07T13:30:02.385Z",
+    "updatedAt": "2026-07-07T13:30:03.012Z",
+    "image": "/screen-shots/credit-card-email.png"
+  },
+  {
+    "id": "credit-card-ad",
+    "name": "Credit Card Ad",
+    "section": "Credit Cards",
+    "match": [],
+    "createdAt": "2026-07-07T13:30:22.338Z",
+    "updatedAt": "2026-07-07T13:30:23.063Z",
+    "image": "/screen-shots/credit-card-ad.png"
+  },
+  {
+    "id": "credit-card-thank-you",
+    "name": "Credit card thank you",
+    "section": "Credit Cards",
+    "match": [],
+    "createdAt": "2026-07-07T13:30:52.261Z",
+    "updatedAt": "2026-07-07T13:30:52.868Z",
+    "image": "/screen-shots/credit-card-thank-you.png"
+  },
+  {
+    "id": "digital-receipt",
+    "name": "Digital Receipt",
+    "section": "New User Flow",
+    "match": [],
+    "createdAt": "2026-07-07T13:31:15.456Z",
+    "updatedAt": "2026-07-07T13:31:17.729Z",
+    "image": "/screen-shots/digital-receipt.png"
+  },
+  {
+    "id": "start-saving",
+    "name": "Start saving",
+    "section": "New User Flow",
+    "match": [],
+    "createdAt": "2026-07-07T13:32:46.474Z",
+    "updatedAt": "2026-07-07T13:32:49.056Z",
+    "image": "/screen-shots/start-saving.png"
+  },
+  {
+    "id": "coupon-green-screen",
+    "name": "Coupon Green screen",
+    "section": "Coupon flow",
+    "match": [
+      {
+        "by": "id",
+        "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay"
+      }
+    ],
+    "createdAt": "2026-07-09T06:44:37.307Z",
+    "updatedAt": "2026-07-09T07:07:49.269Z",
+    "images": {
+      "en": "/screen-shots/coupon-green-screen-en.png"
+    }
+  },
+  {
+    "id": "red-coupon",
+    "name": "Red Coupon",
+    "section": "Login",
+    "match": [
+      {
+        "by": "id",
+        "value": "com.appcard.androidterminal:id/dialog_alert_overlay"
+      }
+    ],
+    "createdAt": "2026-08-03T14:26:24.086Z",
+    "updatedAt": "2026-08-03T14:26:30.663Z",
+    "images": {
+      "en": "/screen-shots/red-coupon-en.png"
+    }
+  },
+  {
+    "id": "expire-points",
+    "name": "Expire points",
+    "section": "Points",
+    "match": [],
+    "createdAt": "2026-08-06T07:07:08.228Z",
+    "updatedAt": "2026-08-06T07:07:11.828Z",
+    "images": {
+      "en": "/screen-shots/expire-points-en.png"
+    }
+  },
+  {
+    "id": "kj-redeem-reward",
+    "name": "KJ Redeem Reward",
+    "section": "Rewards",
+    "match": [],
+    "createdAt": "2026-08-06T07:17:37.641Z",
+    "updatedAt": "2026-08-06T07:17:40.446Z",
+    "images": {
+      "en": "/screen-shots/kj-redeem-reward-en.png"
+    }
+  }
+]

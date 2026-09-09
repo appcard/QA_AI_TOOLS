@@ -1,0 +1,42 @@
+{
+  "name": "Enroll - Phone Number",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    }
+  ],
+  "id": "enroll-phone-number",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.643Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    }
+  ]
+}

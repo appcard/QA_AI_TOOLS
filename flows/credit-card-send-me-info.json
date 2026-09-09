@@ -1,0 +1,27 @@
+{
+  "name": "Credit Card - Send me info",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Credit Card",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/apply_button"
+        }
+      ]
+    }
+  ],
+  "id": "credit-card-send-me-info",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.638Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/apply_button",
+      "screen": "Credit Card"
+    }
+  ]
+}

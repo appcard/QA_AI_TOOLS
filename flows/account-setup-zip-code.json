@@ -1,0 +1,49 @@
+{
+  "name": "Account Setup - Zip Code",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Zip Code",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Zip Code",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "10040"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    }
+  ],
+  "id": "account-setup-zip-code",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.631Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Zip Code",
+      "exact": true,
+      "screen": "Zip Code"
+    },
+    {
+      "type": "inputText",
+      "value": "10040",
+      "screen": "Zip Code"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Zip Code"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "name": "Login with existing user and clip a coupon",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Featured Savings",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "This one is not for me"
+        }
+      ]
+    },
+    {
+      "name": "Screen 3",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Coupons"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle"
+        }
+      ]
+    }
+  ],
+  "id": "login-with-existing-user-and-clip-a-coupon",
+  "createdAt": "2026-07-09T08:18:49.503Z",
+  "updatedAt": "2026-09-09T06:02:16.775Z",
+  "folderId": "login-flows",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForText",
+      "value": "Featured Savings",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "This one is not for me",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "screen": "Screen 3"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle",
+      "screen": "Screen 3"
+    }
+  ],
+  "variables": [
+    {
+      "name": "phone",
+      "env": "NTR_LOGIN_PHONE",
+      "secret": false
+    }
+  ]
+}

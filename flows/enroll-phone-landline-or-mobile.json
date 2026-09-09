@@ -1,0 +1,69 @@
+{
+  "name": "Enroll - Phone (Landline or Mobile)",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Confirm Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Confirm"
+        }
+      ]
+    }
+  ],
+  "id": "enroll-phone-landline-or-mobile",
+  "createdAt": "2026-07-16T00:00:00.000Z",
+  "updatedAt": "2026-09-09T05:59:48.642Z",
+  "folderId": "user-enrollment",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Use this number",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Confirm",
+      "screen": "Confirm Number"
+    }
+  ]
+}
