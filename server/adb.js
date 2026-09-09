@@ -237,6 +237,13 @@ async function getProps(serial, keys) {
   return result;
 }
 
+/** Just the OS version string (e.g. "12", "5.1") for one device — a single
+ * getprop call, cheaper than listDevices() when the caller already has the serial. */
+export async function androidVersion(serial) {
+  const props = await getProps(serial, ["ro.build.version.release"]);
+  return props["ro.build.version.release"] || null;
+}
+
 /** PNG screenshot as a Buffer. */
 export function screencap(serial) {
   return adbBinary(withSerial(serial, ["exec-out", "screencap", "-p"]));
