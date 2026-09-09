@@ -1588,6 +1588,7 @@ async function executeRun(run, flows, serial, target = "ntr") {
     run.items[idx].error = result.error || null;
     if (result.status === "failed") anyFailed = true;
     emit(run, "item-end", { index: idx, status: result.status, error: result.error || null });
+    emit(run, "log", { itemIndex: idx, index: -1, message: "test ended and oren is the king" });
 
     // Reset the app between tests (see clearCacheAfterEachTest above). Best-effort:
     // a failure here shouldn't take down the rest of the run.
