@@ -1,0 +1,494 @@
+{
+  "name": "Full Enrollment Process (ES)",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "example.com"
+    },
+    {
+      "name": "firstName",
+      "type": "firstName"
+    },
+    {
+      "name": "lastName",
+      "type": "lastName"
+    },
+    {
+      "name": "month",
+      "type": "month",
+      "lang": "es"
+    },
+    {
+      "name": "day",
+      "type": "day",
+      "min": 1,
+      "max": 9
+    }
+  ],
+  "screens": [
+    {
+      "name": "Switch to Spanish",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Esp",
+          "exact": true
+        },
+        {
+          "type": "waitForText",
+          "value": "Ingresa tu número #",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Enter your mobile #"
+        },
+        {
+          "type": "screenshot",
+          "name": "keypad-es"
+        }
+      ]
+    },
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Confirm Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Usar este número"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Confirmar"
+        }
+      ]
+    },
+    {
+      "name": "Add E-mail",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Añadir correo electrónico",
+          "timeout": 15000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Correo electrónico",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{email}}"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_email_confirm"
+        }
+      ],
+      "wait": {
+        "type": "screen",
+        "screenId": "add-email-screen",
+        "timeout": 15000
+      }
+    },
+    {
+      "name": "Account Setup",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Por favor, ingrese su nombre y apellido",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "Nombre",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{firstName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Apellido",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{lastName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirmar"
+        }
+      ]
+    },
+    {
+      "name": "Birthday",
+      "optional": true,
+      "optionalTimeout": 6000,
+      "steps": [
+        {
+          "type": "assertVisible",
+          "value": "Por favor, ingrese su fecha de nacimiento"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerMonth",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{month}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerDay",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{day}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapText",
+          "value": "Confirmar"
+        }
+      ]
+    },
+    {
+      "name": "Zip Code",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Por favor, introduzca su código postal",
+          "timeout": 15000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Código postal",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "10040"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/tvPositive"
+        }
+      ]
+    },
+    {
+      "name": "Credit Card",
+      "steps": [
+        {
+          "type": "abCapture",
+          "value": "credit-card-es",
+          "wait": 800
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/apply_button"
+        }
+      ]
+    },
+    {
+      "name": "Confirmation",
+      "optional": true,
+      "optionalTimeout": 8000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/confirmation_title",
+          "timeout": 8000
+        },
+        {
+          "type": "assertVisible",
+          "value": "¡Todo listo!"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Enviamos la información y el enlace de solicitud"
+        },
+        {
+          "type": "screenshot",
+          "name": "confirmation-es"
+        },
+        {
+          "type": "tapText",
+          "value": "Listo"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 8000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 8000
+        },
+        {
+          "type": "screenshot",
+          "name": "featured-coupon-es"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Esp",
+      "exact": true,
+      "screen": "Switch to Spanish"
+    },
+    {
+      "type": "waitForText",
+      "value": "Ingresa tu número #",
+      "timeout": 10000,
+      "screen": "Switch to Spanish"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Enter your mobile #",
+      "screen": "Switch to Spanish"
+    },
+    {
+      "type": "screenshot",
+      "name": "keypad-es",
+      "screen": "Switch to Spanish"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Usar este número",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Confirmar",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "waitForText",
+      "value": "Añadir correo electrónico",
+      "timeout": 15000,
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Correo electrónico",
+      "exact": true,
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "inputText",
+      "value": "{{email}}",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_email_confirm",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "waitForText",
+      "value": "Por favor, ingrese su nombre y apellido",
+      "timeout": 15000,
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Nombre",
+      "exact": true,
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{firstName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Apellido",
+      "exact": true,
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{lastName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirmar",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Por favor, ingrese su fecha de nacimiento",
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerMonth",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{month}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerDay",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{day}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirmar",
+      "screen": "Birthday"
+    },
+    {
+      "type": "waitForText",
+      "value": "Por favor, introduzca su código postal",
+      "timeout": 15000,
+      "screen": "Zip Code"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Código postal",
+      "exact": true,
+      "screen": "Zip Code"
+    },
+    {
+      "type": "inputText",
+      "value": "10040",
+      "screen": "Zip Code"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/tvPositive",
+      "screen": "Zip Code"
+    },
+    {
+      "type": "abCapture",
+      "value": "credit-card-es",
+      "wait": 800,
+      "screen": "Credit Card"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/apply_button",
+      "screen": "Credit Card"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/confirmation_title",
+      "timeout": 8000,
+      "screen": "Confirmation"
+    },
+    {
+      "type": "assertVisible",
+      "value": "¡Todo listo!",
+      "screen": "Confirmation"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Enviamos la información y el enlace de solicitud",
+      "screen": "Confirmation"
+    },
+    {
+      "type": "screenshot",
+      "name": "confirmation-es",
+      "screen": "Confirmation"
+    },
+    {
+      "type": "tapText",
+      "value": "Listo",
+      "screen": "Confirmation"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 8000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "screenshot",
+      "name": "featured-coupon-es",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    }
+  ],
+  "id": "full-enrollment-process-es",
+  "createdAt": "2026-09-10T11:49:29.822Z",
+  "updatedAt": "2026-09-10T11:49:29.822Z"
+}

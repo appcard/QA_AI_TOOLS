@@ -1,0 +1,389 @@
+{
+  "name": "Login and redeem a points catalog item and a reward",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000
+    },
+    {
+      "name": "Redeem a points catalog item",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "scrollTo",
+          "value": "PTS.",
+          "exact": true,
+          "max": 6
+        },
+        {
+          "type": "tapText",
+          "value": "PTS.",
+          "exact": true,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_value"
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-redeemed"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "scrollTo",
+          "value": "Awaiting redemption",
+          "max": 6
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-awaiting-redemption"
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 400,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 400,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        }
+      ]
+    },
+    {
+      "name": "Redeem a reward",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "LEFT",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_value"
+        },
+        {
+          "type": "screenshot",
+          "name": "reward-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "reward-redeemed"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "scrollTo",
+          "value": "Awaiting redemption",
+          "max": 6
+        },
+        {
+          "type": "screenshot",
+          "name": "rewards-awaiting-redemption"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000,
+      "presentWhen": {
+        "by": "text",
+        "value": "LEFT"
+      }
+    }
+  ],
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001",
+      "secret": false
+    }
+  ],
+  "id": "login-and-redeem-a-points-catalog-item-and-a-reward-2",
+  "createdAt": "2026-09-10T10:57:42.471Z",
+  "updatedAt": "2026-10-06T11:40:25.728Z",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 20000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "scrollTo",
+      "value": "PTS.",
+      "exact": true,
+      "max": 6,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapText",
+      "value": "PTS.",
+      "exact": true,
+      "wait": 2000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+      "timeout": 15000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_value",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-dialog",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_reward_redeem",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+      "timeout": 15000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-redeemed",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 30000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "scrollTo",
+      "value": "Awaiting redemption",
+      "max": 6,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-awaiting-redemption",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 400,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 400,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapText",
+      "value": "LEFT",
+      "wait": 2000,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+      "timeout": 15000,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_value",
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "screenshot",
+      "name": "reward-dialog",
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_reward_redeem",
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+      "timeout": 15000,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "screenshot",
+      "name": "reward-redeemed",
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 30000,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "scrollTo",
+      "value": "Awaiting redemption",
+      "max": 6,
+      "screen": "Redeem a reward"
+    },
+    {
+      "type": "screenshot",
+      "name": "rewards-awaiting-redemption",
+      "screen": "Redeem a reward"
+    }
+  ]
+}

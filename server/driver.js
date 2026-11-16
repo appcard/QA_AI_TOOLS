@@ -21,8 +21,6 @@
 //     currentContext()           -> string|null   foreground package / current url
 //   Run lifecycle & reporting (best-effort; never throw)
 //     beginRun()                  prepare the target before a run's flows execute
-//     collectErrors()            -> object[]   error-level diagnostics from the run
-//     notify(title, text)         surface a short result message on the target
 import * as adb from "./adb.js";
 import { parseNodes } from "./ui-tree.js";
 import { createWebDriver } from "./web-driver.js";
@@ -46,6 +44,11 @@ function createNtrDriver({ serial }) {
     // --- actions ---
     tap(x, y) {
       return adb.inputTap(serial, x, y);
+    },
+    // Click a node outright rather than touching a coordinate. Only used for the
+    // mini LCD, whose elements no touch can reach — see adb.clickNode.
+    clickNode(selector) {
+      return adb.clickNode(serial, selector);
     },
     inputText(text) {
       return adb.inputText(serial, text);
@@ -75,21 +78,11 @@ function createNtrDriver({ serial }) {
     },
 
     // --- run lifecycle & reporting (best-effort) ---
-    // Before a run's flows execute: clear any leftover run-end notification shade
-    // sitting over the app, and reset the log buffer so end-of-run diagnostics
-    // only reflect this run.
+    // Before a run's flows execute: collapse any notification shade sitting over
+    // the app, and reset the log buffer so the live log only shows this run.
     async beginRun() {
       await adb.collapseStatusBar(serial);
       await adb.clearLogcat(serial);
-    },
-    // Error-level device logs produced during the run (raw lines; the caller
-    // groups them for the report).
-    collectErrors() {
-      return adb.logcatErrors(serial);
-    },
-    // Surface a short result message on the target itself.
-    notify(title, text) {
-      return adb.showMessage(serial, title, text);
     },
   };
 }

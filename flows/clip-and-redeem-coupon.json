@@ -1,0 +1,73 @@
+{
+  "id": "clip-and-redeem-coupon",
+  "name": "Clip and Redeem Coupon",
+  "appId": "com.appcard.androidterminal",
+  "tags": ["e2e"],
+  "folderId": "e2e",
+  "variables": [
+    { "name": "item", "value": "10003" },
+    { "name": "roundUpCode", "value": "111160" },
+    { "name": "cashX", "value": "1150" },
+    { "name": "cashY", "value": "780" },
+    { "name": "finalizeX", "value": "1150" },
+    { "name": "finalizeY", "value": "840" }
+  ],
+  "screens": [
+    { "name": "Full Enrollment Process (EN)", "includeFlow": "full-enrollment-process-en" },
+    { "name": "Encor v14 (open the POS)", "includeFlow": "encor-v14" },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": { "type": "none" },
+      "steps": [
+        { "type": "inputText", "value": "{{item}}" },
+        { "type": "pressKey", "key": "enter", "wait": 3000 },
+        { "type": "screenshot", "name": "pos-item-scanned" }
+      ]
+    },
+    {
+      "name": "NTR - Save Now",
+      "target": "ntr",
+      "wait": { "type": "none" },
+      "steps": [
+        { "type": "waitForText", "value": "Save now", "timeout": 30000 },
+        { "type": "tapText", "value": "Save now", "wait": 2000 },
+        { "type": "waitForText", "value": "OK", "timeout": 15000 },
+        { "type": "tapText", "value": "OK", "wait": 2000 },
+        { "type": "screenshot", "name": "ntr-after-save" }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": { "type": "none" },
+      "steps": [
+        { "type": "pressKey", "key": "enter", "wait": 3000 },
+        { "type": "screenshot", "name": "pos-after-enter" }
+      ]
+    },
+    {
+      "name": "POS - Round Up Code",
+      "target": "web",
+      "wait": { "type": "none" },
+      "steps": [
+        { "type": "inputText", "value": "{{roundUpCode}}" },
+        { "type": "pressKey", "key": "enter", "wait": 3000 },
+        { "type": "screenshot", "name": "pos-round-up" }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize Sale",
+      "target": "web",
+      "wait": { "type": "none" },
+      "steps": [
+        { "type": "tap", "x": "{{cashX}}", "y": "{{cashY}}", "wait": 3000 },
+        { "type": "screenshot", "name": "pos-cash" },
+        { "type": "tap", "x": "{{finalizeX}}", "y": "{{finalizeY}}", "wait": 5000 },
+        { "type": "screenshot", "name": "pos-sale-finalized" }
+      ]
+    }
+  ],
+  "createdAt": "2026-09-16T14:00:00.000Z",
+  "updatedAt": "2026-09-16T14:00:00.000Z"
+}

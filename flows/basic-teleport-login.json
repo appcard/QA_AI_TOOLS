@@ -1,0 +1,329 @@
+{
+  "id": "basic-teleport-login",
+  "name": "Basic Teleport Login",
+  "target": "web",
+  "appId": "",
+  "tags": [],
+  "folderId": "pos-connection",
+  "variables": [
+    {
+      "name": "loginUrl",
+      "value": "https://pos-net.prep-appcard.com/web/login?redirect_uri=https://pos-net.prep-appcard.com/web"
+    },
+    {
+      "name": "avatarInitial",
+      "value": "O"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Open Tab",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "about:blank"
+        }
+      ]
+    },
+    {
+      "name": "Go To Teleport Login",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "{{loginUrl}}"
+        }
+      ]
+    },
+    {
+      "name": "Sign Out If Already Signed In",
+      "optional": true,
+      "optionalTimeout": 8000,
+      "presentWhen": [
+        {
+          "by": "text",
+          "value": "Access Management",
+          "exact": true
+        }
+      ],
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "{{avatarInitial}}",
+          "exact": true
+        },
+        {
+          "type": "tapText",
+          "value": "Logout",
+          "exact": true
+        },
+        {
+          "type": "waitForUrl",
+          "value": "/web/login",
+          "timeout": 30000
+        }
+      ]
+    },
+    {
+      "name": "Sign In With A Passkey",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "SIGN IN WITH A PASSKEY",
+          "exact": true,
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "SIGN IN WITH A PASSKEY",
+          "exact": true
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "waitForUrl",
+          "value": "/web/login",
+          "absent": true,
+          "timeout": 60000
+        }
+      ]
+    },
+    {
+      "name": "Search For Desktop",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Resources",
+          "timeout": 30000
+        },
+        {
+          "type": "tapDesc",
+          "value": "Search for resources"
+        },
+        {
+          "type": "inputText",
+          "value": "desktop"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter"
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        }
+      ]
+    },
+    {
+      "name": "Launch Remote Desktop",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "remote-desktop",
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "Launch",
+          "exact": true
+        },
+        {
+          "type": "waitForUrl",
+          "value": "guacamole",
+          "timeout": 30000
+        }
+      ]
+    },
+    {
+      "name": "Guacamole Login",
+      "optional": true,
+      "optionalTimeout": 10000,
+      "presentWhen": [
+        {
+          "by": "desc",
+          "value": "username",
+          "exact": true
+        }
+      ],
+      "steps": [
+        {
+          "type": "tapDesc",
+          "value": "username",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{guacUser}}"
+        },
+        {
+          "type": "tapDesc",
+          "value": "password",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{guacPass}}",
+          "secret": true
+        },
+        {
+          "type": "tapText",
+          "value": "Login",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "name": "Remote Desktop",
+      "steps": [
+        {
+          "type": "wait",
+          "ms": 5000
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-09-16T12:12:16.601Z",
+  "steps": [
+    {
+      "type": "launchApp",
+      "appId": "about:blank",
+      "screen": "Open Tab"
+    },
+    {
+      "type": "launchApp",
+      "appId": "{{loginUrl}}",
+      "screen": "Go To Teleport Login"
+    },
+    {
+      "type": "tapText",
+      "value": "{{avatarInitial}}",
+      "exact": true,
+      "screen": "Sign Out If Already Signed In"
+    },
+    {
+      "type": "tapText",
+      "value": "Logout",
+      "exact": true,
+      "screen": "Sign Out If Already Signed In"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "/web/login",
+      "timeout": 30000,
+      "screen": "Sign Out If Already Signed In"
+    },
+    {
+      "type": "waitForText",
+      "value": "SIGN IN WITH A PASSKEY",
+      "exact": true,
+      "timeout": 30000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "tapText",
+      "value": "SIGN IN WITH A PASSKEY",
+      "exact": true,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "/web/login",
+      "absent": true,
+      "timeout": 60000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "waitForText",
+      "value": "Resources",
+      "timeout": 30000,
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "tapDesc",
+      "value": "Search for resources",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "inputText",
+      "value": "desktop",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "waitForText",
+      "value": "remote-desktop",
+      "timeout": 30000,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "tapText",
+      "value": "Launch",
+      "exact": true,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "guacamole",
+      "timeout": 30000,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "tapDesc",
+      "value": "username",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "inputText",
+      "value": "{{guacUser}}",
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "tapDesc",
+      "value": "password",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "inputText",
+      "value": "{{guacPass}}",
+      "secret": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "tapText",
+      "value": "Login",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Remote Desktop"
+    }
+  ]
+}

@@ -3,6 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { findNode, findNodeAtPoint, nodeExists, treeSignature, describeMiniScreen, jbrainState, miniSnapshot, miniSummary } from "./ui-tree.js";
+import { readMini } from "./mini-read.js";
+import { humanize } from "../public/step-sentence.js";
 
 const KEYCODES = {
   back: 4,
@@ -41,7 +43,9 @@ function clampTimeout(ms) {
 function flattenSteps(flow) {
   if (Array.isArray(flow.screens) && flow.screens.length) {
     return flow.screens.flatMap((sc, si) => {
-      const tag = (s) => ({ ...s, screen: sc.name, screenIdx: si });
+      // A screen may name the target it runs against ("ntr" | "web"), so one flow
+      // can walk the terminal and the POS browser in turn. Steps inherit it.
+      const tag = (s) => ({ ...s, screen: sc.name, screenIdx: si, ...(sc.target ? { target: sc.target } : {}) });
       const steps = (sc.steps || []).map(tag);
       const pre = waitStepFor(sc);
       const guard = guardStepFor(sc);
@@ -111,19 +115,15 @@ function applyVars(step, vars) {
 const DEFAULT_STEP_GAP_MS = 0;
 
 // After a test ends, wait then reset the device session back to the app's start
-// (welcome/keypad) screen. Overridable per-flow via `flow.resetSession` and
-// `flow.resetDelay` (ms):
+// (welcome/keypad) screen: wipe the app's storage and cache, then relaunch. A wipe
+// costs a ~20 s cold start but it is the only reset that leaves nothing behind —
+// no logged-in session, and a JBrain client whose file-backed state a force-stop
+// would preserve. Overridable per-flow via `flow.resetSession` and `flow.resetDelay`
+// (ms):
 //
-//   undefined | true | "restart"  force-stop and relaunch, keeping app storage (default)
-//   "clear"                       wipe the app's storage/cache, then relaunch
-//   false                         no reset at all
-//
-// The default keeps storage: a force-stop is enough to get back to the keypad and
-// avoids the slow cold start a wipe forces (the app re-provisions from the server,
-// ~20 s before the keypad renders). Clearing is still the only thing that resets the
-// terminal's JBrain link — the app's MQTT client keeps file-backed state a force-stop
-// leaves behind — so it stays available per-flow via `"resetSession": "clear"`, and is
-// used automatically when the link is found down (see resetSession below).
+//   undefined | true | "clear"  wipe storage/cache and relaunch (default)
+//   "restart"                   force-stop and relaunch, keeping app storage
+//   false                       no reset at all
 export const DEFAULT_APP_ID = "com.appcard.androidterminal";
 
 const RESET_DELAY_MS = 3000;
@@ -148,8 +148,11 @@ const WAIT_LAUNCH = 2000;
  */
 export async function runFlow(flow, driver, ctx) {
   ctx = ctx || {};
-  ctx.appId = flow.appId || ctx.appId || DEFAULT_APP_ID;
-  if (flow && !flow.appId) flow = { ...flow, appId: ctx.appId };
+  // DEFAULT_APP_ID is an Android package name and means nothing to a browser, so a
+  // web flow with no appId is left without one — launchApp steps carry their own
+  // URL, and resetSession falls back to the page's current URL.
+  ctx.appId = flow.appId || ctx.appId || (driver.target === "web" ? "" : DEFAULT_APP_ID);
+  if (flow && !flow.appId && ctx.appId) flow = { ...flow, appId: ctx.appId };
   const { emit, isCancelled } = ctx;
   const stepGap = flow.stepGap ?? DEFAULT_STEP_GAP_MS;
   // A flow's steps may be organized into named screens (keypad, status, …).
@@ -170,6 +173,22 @@ export async function runFlow(flow, driver, ctx) {
   // the wrong screen ("keypad digit 5 not found"). Check, and restart when it isn't.
   await ensureStartState(flow, driver, ctx);
 
+  // A mixed flow hops between targets (enroll on the terminal, ring the sale up on
+  // the POS, back to the terminal). ctx.driverFor hands out a live driver per
+  // target and keeps them all open, so the POS session survives the detour.
+  let cur = driver;
+  const driverFor = async (step) => {
+    if (!step.target || !ctx.driverFor || step.target === cur.target) return cur;
+    const next = await ctx.driverFor(step.target);
+    if (next !== cur) {
+      cur = next;
+      cache.nodes = null; // a tree read off the other target means nothing here
+      cache.miniSig = null;
+      emit("log", { index: -1, message: `Switching to the ${step.target === "ntr" ? "terminal" : "browser"}` });
+    }
+    return cur;
+  };
+
   for (let i = 0; i < steps.length; i++) {
     if (isCancelled && isCancelled()) {
       emit("flow-end", { status: "stopped" });
@@ -177,12 +196,13 @@ export async function runFlow(flow, driver, ctx) {
     }
     const step = steps[i];
     emit("step-start", { index: i, step });
+    await driverFor(step);
     // An optional screen's guard decides whether its steps run at all, so it is
     // resolved here (in the loop) rather than in runStep — skipping steps is the
     // loop's job.
     if (step.type === "screenGuard") {
       const log = (m) => emit("log", { index: i, message: m, screen: "main" });
-      const shown = await optionalScreenShown(step, driver, ctx, cache, log);
+      const shown = await optionalScreenShown(step, cur, ctx, cache, log);
       emit("step-end", { index: i, status: "passed" });
       if (!shown) {
         let skipped = 0;
@@ -192,26 +212,22 @@ export async function runFlow(flow, driver, ctx) {
       continue;
     }
     try {
-      await runStep(step, driver, i, ctx, cache);
+      await runStep(step, cur, i, ctx, cache);
       // Per-step assertion: after the action, verify it landed on the expected screen.
       if (step.expectScreen) {
         emit("log", { index: i, message: `Asserting screen "${step.expectScreen}"`, screen: "main" });
-        await verifyScreen(step.expectScreen, driver, ctx, cache, step.expectTimeout);
+        await verifyScreen(step.expectScreen, cur, ctx, cache, step.expectTimeout);
       }
       emit("step-end", { index: i, status: "passed" });
       // Settle time before the next step (skip after the last one).
       if (stepGap > 0 && i < steps.length - 1) await sleep(stepGap);
     } catch (e) {
-      emit("step-end", { index: i, status: "failed", error: e.message });
+      emit("step-end", { index: i, status: "failed", error: humanize(e.message) });
       // Capture both screens on failure for debugging — the failure shot is the one
       // most worth seeing, so report it rather than only leaving it on disk.
-      try {
-        emit("screenshot", { index: i, name: "failure", ...(await capture(driver, i, "failure", ctx, cache)) });
-      } catch {
-        /* ignore */
-      }
+      await reportFailure(cur, ctx, cache, { index: i, stepNumber: i + 1, step: applyVars(step, ctx.vars), error: e.message, stack: e.stack });
       await resetSession(flow, driver, ctx);
-      return { status: "failed", error: `Step ${i + 1} (${step.type}): ${e.message}` };
+      return { status: "failed", error: `Step ${i + 1}: ${humanize(e.message)}` };
     }
   }
 
@@ -222,11 +238,9 @@ export async function runFlow(flow, driver, ctx) {
       await verifyScreen(flow.expectScreen, driver, ctx, cache, flow.expectTimeout);
     } catch (e) {
       emit("flow-end", { status: "failed" });
-      try {
-        emit("screenshot", { index: steps.length, name: "failure", ...(await capture(driver, steps.length, "failure", ctx, cache)) });
-      } catch { /* ignore */ }
+      await reportFailure(driver, ctx, cache, { index: steps.length, stepNumber: null, step: { type: "finalAssertion", expectScreen: flow.expectScreen }, error: e.message, stack: e.stack });
       await resetSession(flow, driver, ctx);
-      return { status: "failed", error: `Final assertion: ${e.message}` };
+      return { status: "failed", error: `Final check: ${humanize(e.message)}` };
     }
   }
 
@@ -306,7 +320,7 @@ async function ensureStartState(flow, driver, ctx) {
     if (await atStartScreen(driver, ctx)) return; // already idle at the keypad
     await resetSession(flow, driver, ctx, {
       delay: 0, // nothing just happened on screen to wait out
-      message: "The app is not at the keypad — restarting it so the flow starts from a clean session",
+      message: "The app is not at the keypad — resetting it so the flow starts from a clean session",
     });
   } catch (e) {
     ctx.emit("log", { index: -1, message: `Could not verify the start screen (${e.message}) — running the flow anyway` });
@@ -319,11 +333,19 @@ async function ensureStartState(flow, driver, ctx) {
 // its hardware/JBrain link automatically on launch).
 async function resetSession(flow, driver, ctx, opts = {}) {
   if (flow.resetSession === false) return;
+  // Nothing to reset for a web run: beginRun creates a fresh browser context and
+  // endRun closes it, so the next run starts clean anyway. Everything below is an
+  // NTR concept — clearing app storage, waiting for the keypad, waiting for the
+  // JBrain link — and on a web flow it only burns a minute of timeouts.
+  if (driver.target !== "ntr") return;
   const delay = opts.delay ?? flow.resetDelay ?? RESET_DELAY_MS;
   const log = (m) => ctx.emit("log", { index: -1, message: m });
   log(opts.message ?? `Test ended — resetting session in ${delay} ms`);
   if (delay) await sleep(delay);
-  let pkg = flow.appId || ctx.appId || DEFAULT_APP_ID;
+  // runFlow already resolved ctx.appId (the Android package, or nothing at all for
+  // a web flow) — so no DEFAULT_APP_ID fallback here, or a web run would try to
+  // navigate Chrome to "com.appcard.androidterminal".
+  let pkg = flow.appId || ctx.appId;
   if (!pkg) {
     try { pkg = await driver.currentContext(); } catch { /* ignore */ }
   }
@@ -331,21 +353,9 @@ async function resetSession(flow, driver, ctx, opts = {}) {
     log("Session reset skipped — could not determine the app package");
     return;
   }
-  // Nothing to do when the terminal is already idle at the keypad *and* connected to
-  // its lane — that is exactly the state a reset aims for. A keypad with JBrain down
-  // still gets cleared: that is the one thing that brings the link back.
-  const onStart = await atStartScreen(driver, ctx);
-  const jbrainDown = onStart && jbrainState(miniSnapshot(onStart).mini) === "down";
-  if (onStart && !jbrainDown) {
-    log("Session reset not needed — already idle on the keypad, so the app was left running");
-    reportJbrain(onStart, log);
-    return;
-  }
-  // Restart by default — a wipe costs a 20-second cold start, so it is reserved for a
-  // flow that asks for it and for a downed JBrain link, which nothing else recovers.
-  // Targets that can't wipe storage (the web driver) always restart.
-  const wantsClear = flow.resetSession === "clear" || jbrainDown;
-  const mode = wantsClear && driver.clearData ? "clear" : "restart";
+  // Wipe by default: the app is only truly back to a fresh session once its storage is
+  // gone. Targets that can't wipe storage (the web driver) fall back to a restart.
+  const mode = flow.resetSession !== "restart" && driver.clearData ? "clear" : "restart";
   try {
     if (mode === "clear") {
       // Wipes storage and cache, which also stops the app — and resets its JBrain
@@ -367,7 +377,7 @@ async function resetSession(flow, driver, ctx, opts = {}) {
     // starting while the app is still deciding whether it has a lane.
     await waitForJbrain(driver, log, nodes);
   } catch (e) {
-    log(`Session reset failed: ${e.message}`);
+    log(`Session reset failed for "${pkg}": ${e.message}`);
     // Clearing stops the app, so a reset that broke down midway would leave the
     // terminal showing nothing at all. Get the app back up before giving up.
     try {
@@ -509,8 +519,13 @@ async function runStep(step, driver, index, ctx, cache) {
       return;
     }
     case "tap": {
-      log(`Tap (${step.x}, ${step.y})`);
-      await driver.tap(step.x, step.y);
+      // Coordinates may come from a variable, i.e. as strings — Playwright's mouse
+      // wants numbers. Keeping them tunable matters for the POS, whose buttons live
+      // inside a remote-desktop canvas and can only be hit by coordinate.
+      const x = Number(step.x), y = Number(step.y);
+      if (Number.isNaN(x) || Number.isNaN(y)) throw new Error(`tap needs numeric x/y (got ${step.x}, ${step.y})`);
+      log(`Tap (${x}, ${y})`);
+      await driver.tap(x, y);
       await sleep(step.wait ?? WAIT_TAP);
       invalidate(); // raw taps carry no element info — assume the screen may change
       return;
@@ -522,8 +537,7 @@ async function runStep(step, driver, index, ctx, cache) {
       const node = await resolveNode(driver, { by, value: step.value, exact: step.exact }, cache);
       if (!node) throw new Error(`No element found where ${by} ${step.exact ? "=" : "~"} "${step.value}"`);
       log(`Tap ${by}="${step.value}" @ (${node.center.x}, ${node.center.y})`, node.screen);
-      warnIfMiniTarget(node, log, cache);
-      await driver.tap(node.center.x, node.center.y);
+      await deliverTap(driver, node, { by, value: step.value }, log, cache);
       await sleep(step.wait ?? WAIT_TAP);
       // A clickable target likely navigates → drop the cache; static controls
       // (e.g. keypad buttons, often clickable=false) keep it so the next tap is fast.
@@ -541,11 +555,77 @@ async function runStep(step, driver, index, ctx, cache) {
         return;
       }
       log(`Tap (optional) ${by}="${step.value}" @ (${node.center.x}, ${node.center.y})`, node.screen);
-      warnIfMiniTarget(node, log, cache);
-      await driver.tap(node.center.x, node.center.y);
+      await deliverTap(driver, node, { by, value: step.value }, log, cache);
       await sleep(step.wait ?? WAIT_TAP);
       if (node.clickable) invalidate();
       return;
+    }
+    case "tapWhilePresent": {
+      // Repeat-tap a control that removes itself once used, until it is gone —
+      // e.g. clipping every coupon: each clip drops its row from the list, so the
+      // next coupon becomes the first match. `max` is a runaway guard.
+      const by = step.by || "text";
+      const max = Math.min(Number(step.max) || 30, 100);
+      const settle = step.wait ?? 1500; // the list re-renders between clips
+      // Optional container guard. Without it the loop follows an identically
+      // labelled control onto whatever comes next: clip the last coupon and the
+      // app jumps to the Rewards tab, whose gift card is also labelled "Clip".
+      const holder = step.whileId ? { by: "id", value: step.whileId } : null;
+      let taps = 0;
+      while (taps < max) {
+        invalidate(); // the previous tap changed the list — never trust the cache
+        let node = await resolveNode(driver, { by, value: step.value, exact: step.exact }, cache);
+        if (!node) {
+          // A dump taken mid-animation can come back empty or short. Give the
+          // screen a beat and look once more before calling the list finished.
+          await sleep(settle);
+          invalidate();
+          node = await resolveNode(driver, { by, value: step.value, exact: step.exact }, cache);
+          if (!node) break;
+        }
+        // Read the guard off the same tree that produced the match: a match inside
+        // the container can't be dumped without its ancestor, so a missing holder
+        // here means we really have left it — not that the dump came back short.
+        if (holder && !(await resolveNode(driver, holder, cache))) {
+          log(`Stopped after ${taps} tap(s) — id="${step.whileId}" is no longer on screen`);
+          return;
+        }
+        if (!taps) warnIfMiniTarget(node, log, cache);
+        log(`Tap ${by}="${step.value}" @ (${node.center.x}, ${node.center.y}) — #${taps + 1}`, node.screen);
+        await driver.tap(node.center.x, node.center.y);
+        taps++;
+        await sleep(settle);
+      }
+      if (taps >= max) log(`Stopped after ${max} taps (limit) — more ${by}="${step.value}" may remain`);
+      else log(`Tapped ${by}="${step.value}" ${taps} time(s) — none left on screen`);
+      return;
+    }
+    case "scrollTo": {
+      // A list item the flow needs may start below the fold, and the UI tree only
+      // holds what is actually rendered — so waiting for it alone fails whenever
+      // something above it (a club card, one more coupon) pushes it off-screen.
+      // Swipe up until it shows. Nothing scrolls back: a tab switch rebuilds the
+      // list at the top anyway.
+      // ponytail: swipe geometry fixed for the 800x1280 terminal, same as every
+      // hand-written swipe step in flows/. Make it proportional if another screen
+      // size ever shows up.
+      const by = step.by || "text";
+      const sel = { by, value: step.value, exact: step.exact };
+      const max = Math.min(Number(step.max) || 8, 30);
+      const settle = step.wait ?? 700; // the list re-renders after each swipe
+      log(`Scroll until ${by}="${step.value}" (max ${max} swipe(s))`);
+      for (let i = 0; i <= max; i++) {
+        if (i) {
+          await driver.swipe(400, 1100, 400, 400, step.duration ?? 300);
+          invalidate();
+        }
+        await sleep(settle); // before the first swipe too: let the list finish drawing
+        if (nodeExists(await getNodes(driver, cache, true), sel)) {
+          log(i ? `Found after ${i} swipe(s)` : `Already on screen`);
+          return;
+        }
+      }
+      throw new Error(`Timed out waiting for ${by}="${step.value}" — not on screen after ${max} swipe(s)`);
     }
     case "inputText": {
       // A secret step (e.g. a password) never echoes its value into the run log.
@@ -650,6 +730,22 @@ async function runStep(step, driver, index, ctx, cache) {
       log(`Assert ok: ${step.type} "${step.value}"`);
       return;
     }
+    case "assertMatches": {
+      // Assert an element's *text* against a pattern, for values that change every
+      // run — a remote-support code, a points balance — where assertVisible can
+      // only say the element exists and not that it holds a sensible value.
+      const nodes = await getNodes(driver, cache);
+      const by = step.by || "id";
+      const node = findNode(nodes, { by, value: step.value, exact: step.exact });
+      if (!node) throw new Error(`No element found where ${by} ${step.exact ? "=" : "~"} "${step.value}"`);
+      let re;
+      try { re = new RegExp(step.pattern); }
+      catch (e) { throw new Error(`Invalid pattern /${step.pattern}/: ${e.message}`); }
+      if (!re.test(node.text || ""))
+        throw new Error(`Expected ${by}="${step.value}" text "${node.text}" to match /${step.pattern}/`);
+      log(`Assert ok: ${by}="${step.value}" text "${node.text}" matches /${step.pattern}/`, node.screen);
+      return;
+    }
     case "screenshot": {
       const name = step.name || `step-${index + 1}`;
       const shot = await capture(driver, index, name, ctx, cache);
@@ -695,6 +791,20 @@ async function getNodes(driver, cache, fresh = false) {
 // the later sibling — so it wins hit-testing over the mini subtree it covers, and
 // an element matched on the mini panel is not reachable by tapping its centre.
 // Say so rather than letting the tap land somewhere else and look like it worked.
+// Deliver a tap to a resolved node. Main-panel elements get a coordinate touch as
+// always; a mini-LCD element gets an accessibility click instead, because no touch
+// can reach that panel (see adb.clickNode and tools/mini-clicker). Falls back to
+// the coordinate touch — with the old warning — when the helper is unavailable.
+async function deliverTap(driver, node, sel, log, cache) {
+  if (node.screen === "mini" && driver.clickNode) {
+    log(`Click ${sel.by}="${sel.value}" on the mini screen (accessibility click)`, "mini");
+    await driver.clickNode(sel);
+    return;
+  }
+  warnIfMiniTarget(node, log, cache);
+  await driver.tap(node.center.x, node.center.y);
+}
+
 function warnIfMiniTarget(node, log, cache) {
   if (node.screen !== "mini") return;
   const { x, y } = node.center;
@@ -750,9 +860,23 @@ async function waitFor(driver, opts, timeout, cache) {
   while (Date.now() - start < timeout) {
     const nodes = await getNodes(driver, cache, true); // always poll a fresh tree
     if (nodeExists(nodes, opts)) return; // cache now holds the current tree
+    const err = appErrorDialog(nodes, opts);
+    if (err) throw new Error(`App error dialog: "${err}" — while waiting for ${opts.by}="${opts.value}"`);
     await sleep(600);
   }
   throw new Error(`Timed out waiting for ${opts.by}="${opts.value}"`);
+}
+
+// The app answers a backend hiccup with a modal ("Temporary problem / Sorry,
+// please try again.") and nothing the flow is waiting for will ever appear behind
+// it. Say that, instead of burning the whole timeout and reporting only that the
+// element never showed up.
+const APP_ERROR_RE = /please try again/i;
+function appErrorDialog(nodes, opts) {
+  // Not an error when the flow is deliberately waiting for that very dialog.
+  if (APP_ERROR_RE.test(String(opts.value || ""))) return null;
+  const hit = nodes.find((n) => n.screen !== "mini" && APP_ERROR_RE.test(n.text || ""));
+  return hit ? hit.text.replace(/\s+/g, " ").trim() : null;
 }
 
 // Wait until the UI stops changing between polls (screen transition/animation
@@ -772,6 +896,30 @@ async function waitForStable(driver, cache, timeout) {
     await sleep(500);
   } while (Date.now() < deadline);
   // timed out — cache already holds the latest tree
+}
+
+// The moment a test fails: photograph the screen into the test's own artifacts
+// folder (ctx.artifactDir, when the caller provides one) as well as the run folder,
+// and emit a structured "failure" event — step, expected vs actual, error, stack —
+// that index.js turns into the per-test report and the mail. Never throws.
+async function reportFailure(driver, ctx, cache, f) {
+  let shot = null;
+  try {
+    shot = await capture(driver, f.index, "failure", ctx, cache);
+    ctx.emit("screenshot", { index: f.index, name: "failure", ...shot });
+  } catch (e) {
+    ctx.emit("log", { index: f.index, message: `Failure screenshot could not be taken: ${e.message}` });
+  }
+  let screenshot = null;
+  if (shot && ctx.artifactDir) {
+    try {
+      await fs.mkdir(path.join(ctx.runDir, ctx.artifactDir), { recursive: true });
+      screenshot = `${ctx.artifactDir}/failure.png`;
+      await fs.copyFile(path.join(ctx.runDir, shot.url.split("/").pop()), path.join(ctx.runDir, screenshot));
+    } catch { screenshot = null; }
+  }
+  if (!screenshot && shot) screenshot = shot.url.split("/").pop();
+  ctx.emit("failure", { stepNumber: f.stepNumber, step: f.step, error: f.error, stack: f.stack, screenshot, screenshotUrl: shot?.url || null });
 }
 
 // A capture is both screens: the main LCD as PNG bytes, and the mini panel as the
@@ -796,7 +944,9 @@ const miniLabel = (mini) => (mini && mini.view && mini.view !== "unknown" ? ` (m
 async function captureMini(driver, cache) {
   if (driver.target !== "ntr") return { mini: null, miniNote: null }; // web has no second panel
   try {
-    const { mini, note } = miniSnapshot(await getNodes(driver, cache, true));
+    // A screenshot is the one place worth paying for the all-windows dump: the pair
+    // is kept, and a blank half would be wrong rather than merely stale.
+    const { mini, note } = await readMini(await getNodes(driver, cache, true), driver.serial);
     return { mini, miniNote: note };
   } catch (e) {
     return { mini: null, miniNote: `the mini panel could not be read (${e.message})` };

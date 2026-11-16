@@ -1,7 +1,7 @@
 // File-backed app settings that back the Settings tab (server/ops knobs that
 // used to be env-var-only — see README's old "Ops knobs" table).
 //
-// Precedence, high to low: an OS/launcher-set env var (start.bat, a shell
+// Precedence, high to low: an OS/launcher-set env var (start.bat / start.command, a shell
 // export) > settings.json (saved from the UI) > the built-in default. An
 // explicit env var always wins so existing automation/CI setups that already
 // set these keep working unchanged; the UI is for the normal case where none
@@ -43,9 +43,14 @@ export const FIELDS = [
     help: "HTTP port the server listens on.",
   },
   {
+    key: "keepAliveSec", env: "NTR_KEEPALIVE_SEC", type: "number", default: 15, restart: true, min: 0, max: 3600, integer: true,
+    group: "Server", label: "Keep-alive (seconds)",
+    help: "How often to send one real command to each paired wireless terminal to prove the link still works. `adb devices` keeps reporting a half-open link as connected, so without this a dropped terminal only surfaces when a run fails on it. A ping that fails reconnects the terminal. 0 = off; values below 5 are treated as 5.",
+  },
+  {
     key: "adbPath", env: "ADB_PATH", type: "string", default: "adb", restart: true,
     group: "Server", label: "adb path",
-    help: "Full path to adb.exe if it isn't already on PATH.",
+    help: "Full path to adb (adb.exe on Windows) if it isn't already on PATH.",
   },
   {
     key: "runsKeepMax", env: "RUNS_KEEP_MAX", type: "number", default: 50, restart: false, min: 1, integer: true,
@@ -68,6 +73,57 @@ export const FIELDS = [
     help: 'Phone number used by flows whose variables declare env: "NTR_LOGIN_PHONE" (e.g. "Login with existing user…").',
   },
   {
+    key: "posnetUser", env: "POSNET_USER", type: "string", default: "", restart: false,
+    group: "Flows", label: "Teleport username",
+    help: 'Teleport/pos-net SSO username used by web flows declaring env: "POSNET_USER" (e.g. "Web - Teleport login").',
+  },
+  {
+    key: "posnetPass", env: "POSNET_PASS", type: "string", secret: true, default: "", restart: false,
+    group: "Flows", label: "Teleport password",
+    help: 'Password for the Teleport username. Masked in the UI and in run logs.',
+  },
+  {
+    key: "chromeCdp", env: "WEB_CHROME_CDP", type: "string", default: "", restart: false,
+    group: "Flows", label: "Attach to Chrome (CDP URL)",
+    help: 'Set to http://127.0.0.1:9222 to run web flows in a new tab of the Chrome you already have open (1Password, passkeys and existing logins all come along). That Chrome must have been started by tools/start-chrome-debug.command (macOS) or tools/start-chrome-debug.cmd (Windows) — a normally-started Chrome cannot be attached to. Takes precedence over the profile dir below.',
+  },
+  {
+    key: "virtualPasskey", env: "WEB_VIRTUAL_PASSKEY", type: "string", default: "", restart: false,
+    group: "Flows", label: "Virtual passkey file",
+    help: 'Path to a credential enrolled by tools/enroll-passkey.mjs (e.g. secrets/teleport-passkey.json). When set, web flows answer passkey logins from a CDP virtual authenticator - no OS passkey dialog, nothing to click. Blank = real passkey prompts, which need a human.',
+  },
+  {
+    key: "chromeUserDataDir", env: "WEB_CHROME_USER_DATA_DIR", type: "string", default: "", restart: false,
+    group: "Flows", label: "Chrome profile dir (web flows)",
+    help: 'Profile folder the automation Chrome uses. Blank = ~/Library/Application Support/Google/Chrome-DebugProfile on macOS, %LOCALAPPDATA%\Google\Chrome\DebugProfile on Windows. It cannot be your normal Chrome folder — Chrome 136+ refuses remote debugging there — so install 1Password in this one once and it stays.',
+  },
+  {
+    key: "smtpUrl", env: "NTR_SMTP_URL", type: "string", secret: true, default: "", restart: false,
+    group: "Email", label: "SMTP URL",
+    help: 'Where run-result mail is sent from, credentials included — e.g. smtps://you%40gmail.com:app-password@smtp.gmail.com:465 (percent-encode @ and any other special characters). Blank = no e-mail is sent. Its username is also the From address.',
+  },
+  {
+    key: "emailTo", env: "NTR_EMAIL_TO", type: "string", default: "orena@appcard.com", restart: false,
+    group: "Email", label: "Email to",
+    help: "Who gets the end-of-run mail (comma-separated for several). Blank = no e-mail is sent.",
+  },
+  {
+    key: "emailMode", env: "NTR_EMAIL_MODE", type: "string", default: "preview", restart: false,
+    choices: ["preview", "send"],
+    group: "Email", label: "Email mode",
+    help: 'preview = never send; every run writes runs/<run>/email-preview.html (screenshots inline) to open in a browser. send = also mail it to "Email to" via the SMTP URL.',
+  },
+  {
+    key: "appcardAuth", env: "NTR_APPCARD_AUTH", type: "string", secret: true, default: "", restart: false,
+    group: "Terminal API", label: "X-Authorization-AppCard",
+    help: "Terminal auth token used to re-fetch payloads in full. Terminal builds from 0.15 print this header as block characters in their own log, so a captured request can no longer be replayed with what it carried - and the device configuration (~13KB, cut to 4KB by the Android log) is unreadable without it. Blank = replay only works on builds that log the real token.",
+  },
+  {
+    key: "appcardPartnerKey", env: "NTR_APPCARD_PARTNER_KEY", type: "string", secret: true, default: "", restart: false,
+    group: "Terminal API", label: "AppCard-Partner-API-key",
+    help: "Partner key sent alongside the token above. Masked in the log the same way, so it has to be configured here too.",
+  },
+  {
     key: "replayHostSuffix", env: "NTR_REPLAY_HOST_SUFFIX", type: "string", default: "appcard.com", restart: false,
     group: "Runs", label: "Replay allowed hosts",
     help: "Comma-separated hostname suffixes /api/http-replay may forward captured auth headers to.",
@@ -80,21 +136,35 @@ const FIELDS_BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 // launcher already set is never silently overridden by settings.json.
 const OS_ENV_HAD = new Set(Object.keys(process.env));
 
+// JSON.parse chokes on the UTF-8 BOM PowerShell writes (Out-File and Set-Content
+// both default to one), so strip it: without this, a single stray edit of
+// settings.json silently wipes *every* setting — the login phone, the SMTP
+// URL, the Chrome CDP address — and the server looks like a fresh install.
+// A file that exists but still won't parse gets a warning for the same reason:
+// falling back to defaults in silence is indistinguishable from having none.
+export function parseSettings(text) {
+  try {
+    const obj = JSON.parse(text.replace(/^\uFEFF/, ""));
+    return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+  } catch (e) {
+    console.warn(`settings: ignoring unparsable ${SETTINGS_FILE} (${e.message}) - using defaults`);
+    return {};
+  }
+}
+
 function readFileSafeSync() {
   try {
-    const obj = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
-    return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+    return parseSettings(fs.readFileSync(SETTINGS_FILE, "utf8"));
   } catch {
-    return {};
+    return {}; // no file yet
   }
 }
 
 async function readFileSafe() {
   try {
-    const obj = JSON.parse(await fsp.readFile(SETTINGS_FILE, "utf8"));
-    return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+    return parseSettings(await fsp.readFile(SETTINGS_FILE, "utf8"));
   } catch {
-    return {};
+    return {}; // no file yet
   }
 }
 
@@ -144,6 +214,7 @@ export async function describe() {
     help: f.help,
     group: f.group,
     type: f.type,
+    choices: f.choices,
     secret: !!f.secret,
     restart: !!f.restart,
     default: f.default,
@@ -170,6 +241,7 @@ export async function update(patch) {
       if (raw === null || raw === "" || raw === undefined) { delete file[key]; continue; }
       const v = coerce(f, raw);
       if (v === undefined) { errors.push(`"${f.label}" must be a ${f.type}`); continue; }
+      if (f.choices && !f.choices.includes(v)) { errors.push(`"${f.label}" must be one of: ${f.choices.join(", ")}`); continue; }
       if (f.type === "number") {
         if (f.integer && !Number.isInteger(v)) { errors.push(`"${f.label}" must be a whole number`); continue; }
         if (f.min != null && v < f.min) { errors.push(`"${f.label}" must be at least ${f.min}`); continue; }

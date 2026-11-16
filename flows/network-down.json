@@ -1,0 +1,150 @@
+{
+  "name": "Network down",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "description": "Drops the terminal's WireGuard tunnel (il_ntr_31) so the AppCard backend is unreachable while adb keeps working over Wi-Fi, checks the \"We're sorry / Service temporarily unavailable\" alert, then brings the tunnel back and checks the keypad returns. If a step fails between the two toggles the tunnel is LEFT DOWN — restore it by hand: open WireGuard on the terminal and switch il_ntr_31 back on.",
+  "screens": [
+    {
+      "name": "Terminal is online",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Enter your mobile #",
+          "timeout": 30000
+        },
+        {
+          "type": "screenshot",
+          "name": "online-keypad"
+        }
+      ]
+    },
+    {
+      "name": "Drop the VPN tunnel",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "com.wireguard.android",
+          "wait": 3000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.wireguard.android:id/tunnel_switch",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "il_ntr_31",
+          "exact": true,
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.wireguard.android:id/interface_name_text",
+          "timeout": 10000
+        },
+        {
+          "type": "tapId",
+          "value": "com.wireguard.android:id/tunnel_switch",
+          "wait": 4000
+        },
+        {
+          "type": "screenshot",
+          "name": "tunnel-off"
+        }
+      ]
+    },
+    {
+      "name": "Terminal reports the outage",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "com.appcard.androidterminal",
+          "wait": 3000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_alert_text",
+          "timeout": 90000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "We're sorry"
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Service temporarily unavailable"
+        },
+        {
+          "type": "screenshot",
+          "name": "offline-alert"
+        }
+      ]
+    },
+    {
+      "name": "Restore the VPN tunnel",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "com.wireguard.android",
+          "wait": 3000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.wireguard.android:id/tunnel_switch",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "il_ntr_31",
+          "exact": true,
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.wireguard.android:id/interface_name_text",
+          "timeout": 10000
+        },
+        {
+          "type": "tapId",
+          "value": "com.wireguard.android:id/tunnel_switch",
+          "wait": 6000
+        },
+        {
+          "type": "screenshot",
+          "name": "tunnel-on"
+        }
+      ]
+    },
+    {
+      "name": "Terminal recovers on its own",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "com.appcard.androidterminal",
+          "wait": 3000
+        },
+        {
+          "type": "waitForText",
+          "value": "Enter your mobile #",
+          "timeout": 120000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "text",
+          "value": "Service temporarily unavailable"
+        },
+        {
+          "type": "screenshot",
+          "name": "recovered-keypad"
+        }
+      ]
+    }
+  ],
+  "id": "network-down",
+  "createdAt": "2026-09-15T09:00:00.000Z",
+  "updatedAt": "2026-09-15T09:00:00.000Z",
+  "folderId": "regression",
+  "variables": []
+}

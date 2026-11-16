@@ -1,0 +1,149 @@
+{
+  "name": "Login with existing user and clip all coupons",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000
+    },
+    {
+      "name": "Coupons",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Coupons",
+          "exact": true
+        },
+        {
+          "type": "tapWhilePresent",
+          "by": "text",
+          "value": "Clip",
+          "exact": true,
+          "max": 30,
+          "wait": 2000,
+          "whileId": "com.appcard.androidterminal:id/view_status_coupons_recycler"
+        },
+        {
+          "type": "tapText",
+          "value": "Coupons",
+          "exact": true
+        },
+        {
+          "type": "screenshot",
+          "name": "all-clipped"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_empty_body",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "All your coupons have been clipped!"
+        }
+      ]
+    }
+  ],
+  "folderId": "regression",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "exact": true,
+      "screen": "Coupons"
+    },
+    {
+      "type": "tapWhilePresent",
+      "by": "text",
+      "value": "Clip",
+      "exact": true,
+      "max": 30,
+      "wait": 2000,
+      "whileId": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "screen": "Coupons"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "exact": true,
+      "screen": "Coupons"
+    },
+    {
+      "type": "screenshot",
+      "name": "all-clipped",
+      "screen": "Coupons"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_empty_body",
+      "timeout": 15000,
+      "screen": "Coupons"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "All your coupons have been clipped!",
+      "screen": "Coupons"
+    }
+  ],
+  "variables": [
+    {
+      "name": "phone",
+      "env": "NTR_LOGIN_PHONE",
+      "secret": false
+    }
+  ],
+  "id": "login-with-existing-user-and-clip-all-coupons-2",
+  "createdAt": "2026-09-10T10:57:42.504Z",
+  "updatedAt": "2026-09-10T10:57:42.504Z"
+}

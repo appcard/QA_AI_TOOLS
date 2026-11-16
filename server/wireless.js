@@ -70,26 +70,58 @@ async function touch(serial, model) {
   await writeAll(list);
 }
 
+/** One real round-trip to the device, to tell a live link from a half-open one. */
+async function ping(serial) {
+  try {
+    // adbText's own retry disconnects, reconnects and re-runs when the link is
+    // half-open, so a ping that has to work for it is also the repair.
+    const r = await adb.adbText(["-s", serial, "shell", "echo", "ok"], { timeout: 8000 });
+    return r.stdout.includes("ok");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Try to attach every remembered endpoint that isn't already usable. Returns the
  * serials it (re)connected. Never throws — an unreachable terminal is the normal
  * case when it's powered off, not an error worth surfacing on a timer.
  */
-export async function reconnectAll() {
+export async function reconnectAll({ ping: doPing = false } = {}) {
   const known = await readAll();
-  if (!known.length) return [];
+  if (!known.length && !doPing) return [];
   let attached = [];
   try {
     attached = await adb.listDevices();
   } catch {
     return [];
   }
+  // Keep-alive also covers links made by hand (`adb connect`) that were never
+  // paired through the UI: they go half-open exactly the same way, and the serial
+  // itself carries the host:port needed to bring one back. `touch` ignores a
+  // serial it doesn't know, so nothing gets written for these.
+  const targets = [...known];
+  if (doPing) {
+    for (const a of attached) {
+      if (a.state !== "device" || !adb.isWirelessSerial(a.serial)) continue;
+      if (targets.some((t) => t.serial === a.serial)) continue;
+      const i = a.serial.lastIndexOf(":");
+      targets.push({ serial: a.serial, host: a.serial.slice(0, i), port: Number(a.serial.slice(i + 1)) });
+    }
+  }
   const reconnected = [];
-  for (const d of known) {
+  for (const d of targets) {
     const live = attached.find((a) => a.serial === d.serial);
     if (live && live.state === "device") {
-      await touch(d.serial, live.model);
-      continue;
+      // `adb devices` answers from the local adb server's transport table, which
+      // goes on reporting "device" for a wireless link whose TCP side is already
+      // half-open - the terminal rebooted, or the AP dropped it. Only a real
+      // round-trip to the device proves the link still carries traffic.
+      if (!doPing || (await ping(d.serial))) {
+        await touch(d.serial, live.model);
+        continue;
+      }
+      /* ping failed even after adbText bounced it - fall through to a full reconnect */
     }
     // A stale entry stuck in "offline"/"unauthorized" never recovers on its own;
     // drop it first so the fresh connect starts from a clean slate.
@@ -111,14 +143,14 @@ export async function reconnectAll() {
 let timer = null;
 
 /** Start the reconnect loop (idempotent). Runs once immediately, then on an interval. */
-export function startAutoReconnect({ intervalMs = 20000, onReconnect } = {}) {
+export function startAutoReconnect({ intervalMs = 20000, pingDevices = false, onReconnect } = {}) {
   if (timer) return;
   let busy = false;
   const tick = async () => {
     if (busy) return; // connects can take seconds; never stack them up
     busy = true;
     try {
-      const serials = await reconnectAll();
+      const serials = await reconnectAll({ ping: pingDevices });
       if (serials.length && onReconnect) onReconnect(serials);
     } catch {
       /* ignore */

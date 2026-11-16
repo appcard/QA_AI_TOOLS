@@ -1,0 +1,351 @@
+{
+  "name": "Mini - Setup icon: close with X, then Exit to Settings",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "regression",
+  "variables": [],
+  "screens": [
+    {
+      "name": "Mini Welcome",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_view_provisioning_no",
+          "wait": 2000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/back",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_exit_to_settings"
+        }
+      ]
+    },
+    {
+      "name": "Setup Overlay Opens",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "wait": 2500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/back"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Exit to Settings"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Go Remote"
+        },
+        {
+          "type": "screenshot",
+          "name": "mini-setup-overlay"
+        }
+      ]
+    },
+    {
+      "name": "Closes With Red X",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/back",
+          "wait": 2500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_exit_to_settings"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/back"
+        },
+        {
+          "type": "screenshot",
+          "name": "mini-after-x"
+        }
+      ]
+    },
+    {
+      "name": "Setup Overlay Opens Again",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "wait": 2500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/back"
+        }
+      ]
+    },
+    {
+      "name": "Exit To Settings",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+          "wait": 2500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_view_provisioning_yes",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "value": "Would you like to access network settings?"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_view_provisioning_no"
+        },
+        {
+          "type": "screenshot",
+          "name": "mini-settings-confirm"
+        }
+      ]
+    },
+    {
+      "name": "Settings Opens",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_view_provisioning_yes",
+          "wait": 3000
+        },
+        {
+          "type": "waitForText",
+          "value": "Connect to the Internet",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "value": "Please choose your"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "network-settings"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 20000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_view_provisioning_no",
+      "wait": 2000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/back",
+      "wait": 2000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "timeout": 10000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "wait": 2500,
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+      "timeout": 10000,
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/back",
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Exit to Settings",
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Go Remote",
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "screenshot",
+      "name": "mini-setup-overlay",
+      "screen": "Setup Overlay Opens"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/back",
+      "wait": 2500,
+      "screen": "Closes With Red X"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "timeout": 10000,
+      "screen": "Closes With Red X"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+      "screen": "Closes With Red X"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/back",
+      "screen": "Closes With Red X"
+    },
+    {
+      "type": "screenshot",
+      "name": "mini-after-x",
+      "screen": "Closes With Red X"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "wait": 2500,
+      "screen": "Setup Overlay Opens Again"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+      "timeout": 10000,
+      "screen": "Setup Overlay Opens Again"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/back",
+      "screen": "Setup Overlay Opens Again"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_exit_to_settings",
+      "wait": 2500,
+      "screen": "Exit To Settings"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_view_provisioning_yes",
+      "timeout": 10000,
+      "screen": "Exit To Settings"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Would you like to access network settings?",
+      "screen": "Exit To Settings"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_view_provisioning_no",
+      "screen": "Exit To Settings"
+    },
+    {
+      "type": "screenshot",
+      "name": "mini-settings-confirm",
+      "screen": "Exit To Settings"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_view_provisioning_yes",
+      "wait": 3000,
+      "screen": "Settings Opens"
+    },
+    {
+      "type": "waitForText",
+      "value": "Connect to the Internet",
+      "timeout": 20000,
+      "screen": "Settings Opens"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Please choose your",
+      "screen": "Settings Opens"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Settings Opens"
+    },
+    {
+      "type": "screenshot",
+      "name": "network-settings",
+      "screen": "Settings Opens"
+    }
+  ],
+  "id": "mini-setup-icon-close-with-x-then-exit-to-settings",
+  "createdAt": "2026-09-10T12:19:43.857Z",
+  "updatedAt": "2026-09-10T12:19:43.857Z"
+}

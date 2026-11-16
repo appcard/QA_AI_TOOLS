@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-targeted instrumentation: it drives the terminal app through UiAutomation,
+     so it needs no permissions of its own and the app under test does not have to be
+     debuggable. See tools/mini-clicker/README.md for why this exists. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.ntr.miniclick">
+  <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="31" />
+  <application android:label="NTR Mini Clicker" />
+  <instrumentation
+      android:name="com.ntr.miniclick.Clicker"
+      android:targetPackage="com.ntr.miniclick"
+      android:label="NTR mini panel clicker" />
+</manifest>

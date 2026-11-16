@@ -1,0 +1,689 @@
+{
+  "source": "terminal.apk",
+  "layouts": 41,
+  "views": {
+    "mini_view_reward_item": {
+      "align": "left",
+      "valign": "middle"
+    },
+    "mini_view_reward_title": {
+      "textSize": 26,
+      "align": "left",
+      "valign": "middle",
+      "maxLines": 3,
+      "mini": true
+    },
+    "mini_view_item_value": {
+      "textSize": 26,
+      "align": "left",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_reward_redeem": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_title": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_view_alert_title": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 2,
+      "mini": true,
+      "color": "white",
+      "font": "bold"
+    },
+    "mini_view_alert_message": {
+      "textSize": 43,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 4,
+      "mini": true,
+      "font": "light"
+    },
+    "tvBarcodeTitle": {
+      "textSize": 26,
+      "mini": true
+    },
+    "tvLoyaltyId": {
+      "textSize": 26,
+      "mini": true
+    },
+    "mini_view_blocker_title": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 1,
+      "mini": true,
+      "color": "general",
+      "font": "light"
+    },
+    "mini_view_confirm_redeem_item_text": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_view_email_text": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_view_email_required_text": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_view_end_session_go_back": {
+      "textSize": 34,
+      "mini": true
+    },
+    "mini_view_end_session_end": {
+      "textSize": 34,
+      "mini": true
+    },
+    "mini_view_end_transaction_title": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_end_transaction_saved": {
+      "textSize": 38,
+      "mini": true,
+      "font": "bold"
+    },
+    "mini_view_end_transaction_earned": {
+      "textSize": 38,
+      "mini": true,
+      "font": "bold"
+    },
+    "mini_view_end_transaction_redeemed": {
+      "textSize": 38,
+      "mini": true,
+      "font": "bold"
+    },
+    "mini_explain_text": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "accent"
+    },
+    "btnMiniBack": {
+      "textSize": 21,
+      "padding": 9
+    },
+    "tvMiniEmail": {
+      "textSize": 26,
+      "align": "center",
+      "valign": "middle"
+    },
+    "mini_view_input_negative": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_view_input_text": {
+      "mini": true
+    },
+    "tvErrorTitle": {
+      "textSize": 36,
+      "mini": true
+    },
+    "tvTryAgain": {
+      "textSize": 34.67,
+      "mini": true
+    },
+    "mini_view_item_title": {
+      "textSize": 26,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "bold"
+    },
+    "mini_view_item_text": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_item_clip": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_text": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_landline_text": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_phone_number": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_loading_title": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_loading_description": {
+      "textSize": 29,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_phone_verification_loading_phone_number": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_provisioning_no": {
+      "textSize": 34,
+      "mini": true
+    },
+    "mini_view_provisioning_yes": {
+      "textSize": 34,
+      "mini": true
+    },
+    "mini_view_redeem_cash_back_button": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_view_redeem_cash_back_value": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "tvMiniRedeemTitle": {
+      "mini": true
+    },
+    "mini_view_reward_item_text": {
+      "textSize": 38,
+      "mini": true
+    },
+    "mini_view_reward_item_subtitle": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_select_item_back": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_view_select_item_title": {
+      "textSize": 26,
+      "align": "left",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_select_prev_page": {
+      "image": "ic_left"
+    },
+    "mini_view_select_next_page": {
+      "image": "ic_right"
+    },
+    "mini_exit_to_settings": {
+      "textSize": 32,
+      "mini": true,
+      "font": "light"
+    },
+    "mini_go_remote": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_pin_message": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_pin_cancel_button": {
+      "textSize": 32,
+      "mini": true
+    },
+    "mini_view_status_shopper_level": {
+      "textSize": 32,
+      "padding": 7.5
+    },
+    "mini_view_status_name": {
+      "mini": true
+    },
+    "mini_view_status_loyalty_layout": {
+      "align": "center",
+      "valign": "middle"
+    },
+    "mini_view_status_loyalty": {
+      "textSize": 26,
+      "align": "left",
+      "valign": "top",
+      "maxLines": 1,
+      "mini": true
+    },
+    "tv_status_perks": {
+      "textSize": 26,
+      "mini": true
+    },
+    "mini_view_status_points": {
+      "textSize": 26,
+      "mini": true
+    },
+    "tv_optin_sms": {
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "tv_optin_email": {
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "mini_view_status_title": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 3,
+      "mini": true
+    },
+    "mini_view_welcome_jbrain_state": {
+      "textSize": 20,
+      "padding": 7.5,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 1,
+      "mini": true
+    },
+    "mini_view_welcome_text": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "mini_view_welcome_version": {
+      "textSize": 20,
+      "padding": 7.5,
+      "maxLines": 2,
+      "mini": true
+    },
+    "mini_view_welcome_skin_version": {
+      "textSize": 20,
+      "padding": 7.5,
+      "maxLines": 2,
+      "mini": true
+    },
+    "mini_view_welcome_theme_version": {
+      "textSize": 20,
+      "padding": 7.5,
+      "maxLines": 2,
+      "mini": true
+    },
+    "mini_view_welcome_lane_id": {
+      "textSize": 20,
+      "padding": 7.5,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 2,
+      "mini": true
+    },
+    "mini_view_welcome_device_id": {
+      "textSize": 20,
+      "padding": 7.5,
+      "align": "right",
+      "valign": "top",
+      "maxLines": 2,
+      "mini": true
+    }
+  },
+  "byText": {
+    "Redeem": {
+      "textSize": 32,
+      "mini": true
+    },
+    "Scan this barcode to apply loyalty card.": {
+      "textSize": 26,
+      "mini": true
+    },
+    "Transaction in Progress": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 1,
+      "mini": true,
+      "color": "general",
+      "font": "light"
+    },
+    "Successful deposit": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Successful redeem": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Device credentials not found.": {
+      "textSize": 38,
+      "padding": 7.5,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Something went wrong. The application link wasn't sent.": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Credit card offer is being presented": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Application link sent to the customer": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "System temporarily unavailable": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Please contact store manager": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Error #3": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Waiting for customer to enter a valid email address": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Move to the next customer?": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "No": {
+      "textSize": 34,
+      "mini": true
+    },
+    "Yes": {
+      "textSize": 34,
+      "mini": true
+    },
+    "Encourage customer to": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Transaction Summary": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Saved": {
+      "textSize": 38,
+      "mini": true,
+      "font": "light"
+    },
+    "Earned": {
+      "textSize": 38,
+      "mini": true,
+      "font": "light"
+    },
+    "Redeemed": {
+      "textSize": 38,
+      "mini": true,
+      "font": "light"
+    },
+    "Press Back button to exit": {
+      "textSize": 26,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "accent"
+    },
+    "Connection problem": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Waiting for customer selection": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Back": {
+      "textSize": 32,
+      "padding": 9,
+      "mini": true
+    },
+    "Incorrect Pin Code": {
+      "textSize": 36,
+      "mini": true
+    },
+    "Try again": {
+      "textSize": 34.67,
+      "mini": true
+    },
+    "Internet problem": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Error #2": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Confirm": {
+      "textSize": 32,
+      "mini": true
+    },
+    "Customer accepts getting digital receipt?": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Waiting for customer to enter": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Please confirm customer's mobile phone": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Please confirm customer's phone number": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Verifying Phone": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Please wait while we verify phone number": {
+      "textSize": 29,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Would you like to access network settings?": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Add item to the cart": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Exit to Settings": {
+      "textSize": 32,
+      "mini": true,
+      "font": "light"
+    },
+    "Go Remote": {
+      "textSize": 32,
+      "mini": true
+    },
+    "Waiting for the customer": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Coupons": {
+      "textSize": 21,
+      "padding": 6,
+      "align": "center",
+      "valign": "middle"
+    },
+    "Redeemed History": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 3,
+      "mini": true
+    },
+    "New Update is Available": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "Waiting for the next customer": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "(styled string) \"JBRAIN": {
+      "textSize": 34,
+      "padding": 7.5,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "WiFi Error": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Please check your WiFi connectivity": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
+    "Error #1": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    }
+  },
+  "images": {
+    "ic_check": "img/ic_check.png",
+    "ic_left": "img/ic_left.png",
+    "ic_right": "img/ic_right.png"
+  }
+}

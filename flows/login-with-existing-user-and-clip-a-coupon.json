@@ -20,14 +20,14 @@
       "name": "Featured Coupon",
       "steps": [
         {
-          "type": "waitForText",
-          "value": "Featured Savings",
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
           "timeout": 20000
         },
         {
           "type": "tapIfPresent",
-          "by": "text",
-          "value": "This one is not for me"
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
         }
       ],
       "optional": true,
@@ -63,15 +63,15 @@
       "screen": "Login"
     },
     {
-      "type": "waitForText",
-      "value": "Featured Savings",
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
       "timeout": 20000,
       "screen": "Featured Coupon"
     },
     {
       "type": "tapIfPresent",
-      "by": "text",
-      "value": "This one is not for me",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
       "screen": "Featured Coupon"
     },
     {

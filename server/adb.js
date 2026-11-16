@@ -3,14 +3,40 @@ import { spawn } from "node:child_process";
 
 const ADB = process.env.ADB_PATH || "adb";
 
+/**
+ * A wireless transport can stall while `adb devices` still reports "device" —
+ * the terminal's Wi-Fi drops packets, the socket wedges, and every later command
+ * blocks forever (killing the client does not clear it; the adb server keeps the
+ * transport). Bouncing the endpoint is what unwedges it, so a timed-out command
+ * does that and retries once. Only for `-s <host:port>` calls, so connect/disconnect
+ * themselves can never recurse into this.
+ */
+const TRANSPORT_LOST = /device offline|device (?:'[^']*' )?not found|error: closed|connection reset/i;
+
+async function bounceWireless(args) {
+  const serial = args[args.indexOf("-s") + 1];
+  if (!serial || !isWirelessSerial(serial)) return false;
+  await adbText(["disconnect", serial], { timeout: 10000, retry: false }).catch(() => {});
+  await adbText(["connect", serial], { timeout: 12000, retry: false }).catch(() => {});
+  // The transport is still handshaking for a few seconds after the connect, and a
+  // command issued meanwhile fails instantly with "device not found" — so wait for
+  // it to come back before the caller retries.
+  return waitForDevice(serial, { timeout: 15000 });
+}
+
 /** Run adb and collect stdout/stderr as text. */
-export function adbText(args, { timeout = 30000 } = {}) {
+export function adbText(args, { timeout = 30000, retry = true } = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawn(ADB, args, { windowsHide: true });
     let out = "";
     let err = "";
-    const timer = setTimeout(() => {
+    let timedOut = false;
+    const timer = setTimeout(async () => {
+      timedOut = true; // killing the process fires 'close'; that must not resolve us
       proc.kill();
+      if (retry && (await bounceWireless(args).catch(() => false))) {
+        return adbText(args, { timeout, retry: false }).then(resolve, reject);
+      }
       reject(new Error(`adb ${args.join(" ")} timed out after ${timeout}ms`));
     }, timeout);
     proc.stdout.on("data", (d) => (out += d.toString()));
@@ -19,21 +45,32 @@ export function adbText(args, { timeout = 30000 } = {}) {
       clearTimeout(timer);
       reject(e);
     });
-    proc.on("close", (code) => {
+    proc.on("close", async (code) => {
       clearTimeout(timer);
+      if (timedOut) return;
+      // The same flaky link also shows up as an instant "device offline" once the
+      // adb server has given up on the transport — same cure, so bounce and retry.
+      if (retry && TRANSPORT_LOST.test(err + out) && (await bounceWireless(args).catch(() => false))) {
+        return adbText(args, { timeout, retry: false }).then(resolve, reject);
+      }
       resolve({ code, stdout: out, stderr: err });
     });
   });
 }
 
 /** Run adb and collect stdout as a raw Buffer (for binary output like screencap). */
-export function adbBinary(args, { timeout = 30000 } = {}) {
+export function adbBinary(args, { timeout = 30000, retry = true } = {}) {
   return new Promise((resolve, reject) => {
     const proc = spawn(ADB, args, { windowsHide: true });
     const chunks = [];
     let err = "";
-    const timer = setTimeout(() => {
+    let timedOut = false;
+    const timer = setTimeout(async () => {
+      timedOut = true; // killing the process fires 'close'; that must not resolve us
       proc.kill();
+      if (retry && (await bounceWireless(args).catch(() => false))) {
+        return adbBinary(args, { timeout, retry: false }).then(resolve, reject);
+      }
       reject(new Error(`adb ${args.join(" ")} timed out after ${timeout}ms`));
     }, timeout);
     proc.stdout.on("data", (d) => chunks.push(d));
@@ -42,8 +79,12 @@ export function adbBinary(args, { timeout = 30000 } = {}) {
       clearTimeout(timer);
       reject(e);
     });
-    proc.on("close", (code) => {
+    proc.on("close", async (code) => {
       clearTimeout(timer);
+      if (timedOut) return;
+      if (retry && TRANSPORT_LOST.test(err) && (await bounceWireless(args).catch(() => false))) {
+        return adbBinary(args, { timeout, retry: false }).then(resolve, reject);
+      }
       if (code !== 0) return reject(new Error(err || `adb exited with ${code}`));
       resolve(Buffer.concat(chunks));
     });
@@ -192,6 +233,9 @@ export async function persistTcpipPort(serial, port = DEFAULT_TCPIP_PORT) {
 /** List attached devices with model + Android version. */
 export async function listDevices() {
   const { stdout } = await adbText(["devices", "-l"]);
+  for (const serial of propCache.keys()) {
+    if (!stdout.includes(serial)) propCache.delete(serial); // gone — re-read if it comes back
+  }
   const lines = stdout.split(/\r?\n/).slice(1).filter((l) => l.trim());
   const devices = [];
   for (const line of lines) {
@@ -228,12 +272,27 @@ export async function listDevices() {
   return devices;
 }
 
+// These four properties are burned into the build — they cannot change while a
+// device stays attached — but listDevices() runs on every /api/devices poll (the
+// UI asks every 4s) and on every keep-alive tick. Fetching them each time cost
+// four round trips to the device, which on a lossy Wi-Fi link measured 8s *each*
+// and buried every real command behind it. So: one round trip instead of four,
+// and then none at all. Keyed by adb serial and pruned in listDevices() when a
+// serial leaves `adb devices`, so re-attaching re-reads.
+const propCache = new Map(); // adb serial -> props object
+
 async function getProps(serial, keys) {
+  const hit = propCache.get(serial);
+  if (hit && keys.every((k) => k in hit)) return hit;
+  // One shell, one round trip: getprop takes a single key, so chain the calls and
+  // match the output back by line order.
+  const { stdout } = await adbText(withSerial(serial, ["shell", keys.map((k) => `getprop ${k}`).join(";")]));
+  const lines = stdout.split(/\r?\n/);
   const result = {};
-  for (const key of keys) {
-    const { stdout } = await adbText(withSerial(serial, ["shell", "getprop", key]));
-    result[key] = stdout.trim();
-  }
+  keys.forEach((k, i) => (result[k] = (lines[i] || "").trim()));
+  // Don't cache a partial read — a command cut short by the link would otherwise
+  // pin empty model/serialno for as long as the device stays attached.
+  if (keys.every((k) => result[k])) propCache.set(serial, result);
   return result;
 }
 
@@ -276,21 +335,101 @@ export function uiDumpXml(serial) {
   return run;
 }
 
-/** Retries once (dumps can transiently fail). */
-async function dumpOnce(serial) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const dump = await adbText(withSerial(serial, ["shell", "uiautomator", "dump", "/sdcard/window_dump.xml"]));
-    if (/dumped to/i.test(dump.stdout) || /dumped to/i.test(dump.stderr)) {
-      const { stdout } = await adbText(withSerial(serial, ["exec-out", "cat", "/sdcard/window_dump.xml"]));
-      if (stdout.includes("<hierarchy")) return stdout;
-    }
-    await new Promise((r) => setTimeout(r, 400));
+/**
+ * Every window's hierarchy, via the mini-clicker helper (`-e dump 1`).
+ *
+ * `uiautomator dump` serialises the top window only, so while a dialog is up the mini
+ * panel's subtree is missing from it entirely — the panel has not changed, we simply
+ * cannot see it. The helper reads UiAutomation.getWindows() and emits the same XML
+ * shape, so parseNodes reads it unchanged. Queued with the plain dumps: both register
+ * the one UiAutomation service, and two at once kill each other.
+ */
+export function dumpAllWindowsXml(serial) {
+  const key = dumpKey(serial);
+  const prev = dumpQueues.get(key) || Promise.resolve();
+  const run = prev.then(() => allWindowsOnce(serial), () => allWindowsOnce(serial));
+  dumpQueues.set(key, run.catch(() => {}));
+  return run;
+}
+
+async function allWindowsOnce(serial) {
+  const out = await adbText(
+    withSerial(serial, ["shell", "am", "instrument", "-w", "-e", "dump", "1", MINI_CLICKER]),
+    { timeout: 30000 }
+  );
+  const stdout = String((out && out.stdout) || "");
+  const start = stdout.indexOf("<hierarchy");
+  const end = stdout.lastIndexOf("</hierarchy>");
+  if (start < 0 || end < 0) {
+    throw new Error(
+      "all-windows dump helper did not respond — install it with: " +
+        "adb install -r -t tools/mini-clicker/build/mini-clicker.apk"
+    );
   }
-  throw new Error("Could not obtain UI hierarchy (screen may be secure or busy).");
+  return stdout.slice(start, end + "</hierarchy>".length);
+}
+
+/** Retries a couple of times — dumps fail transiently, and on a flaky wireless
+ *  link adbText's own bounce may not have settled yet on the first go. */
+async function dumpOnce(serial) {
+  let why = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const dump = await adbText(withSerial(serial, ["shell", "uiautomator", "dump", "/sdcard/window_dump.xml"]));
+      if (/dumped to/i.test(dump.stdout) || /dumped to/i.test(dump.stderr)) {
+        const { stdout, stderr } = await adbText(withSerial(serial, ["exec-out", "cat", "/sdcard/window_dump.xml"]));
+        if (stdout.includes("<hierarchy")) return stdout;
+        why = (stderr || "the dump file read back empty").trim();
+      } else {
+        why = (dump.stderr || dump.stdout || "uiautomator said nothing").trim();
+      }
+    } catch (e) {
+      // A timeout on a flaky wireless link reached here and skipped the retry the
+      // loop exists for; later attempts run on the bounced connection.
+      why = e.message;
+    }
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  // Say what adb actually reported: "error: closed" (link dropped) and "could not
+  // get idle state" (screen busy) call for completely different fixes.
+  throw new Error(`Could not obtain UI hierarchy: ${why}`);
 }
 
 export function inputTap(serial, x, y) {
   return adbText(withSerial(serial, ["shell", "input", "tap", String(Math.round(x)), String(Math.round(y))]));
+}
+
+// The mini LCD is a view subtree inside the main window that the vendor mirrors
+// onto the second physical screen. The unit has one display and one digitizer sized
+// to the main panel, so `input tap` at a mini element's coordinates is swallowed by
+// whatever main-screen view sits on top. The helper instrumentation in
+// tools/mini-clicker invokes the view's click listener through
+// AccessibilityNodeInfo.ACTION_CLICK instead, which ignores hit-testing.
+export const MINI_CLICKER = "com.ntr.miniclick/.Clicker";
+
+// Click a node by id or visible text via the helper. Resolves to the helper's own
+// one-line verdict (OK / FAILED / NOT_FOUND / NOT_CLICKABLE / ERROR ...).
+export async function clickNode(serial, { by = "id", value }) {
+  const arg = by === "id" ? "id" : "text";
+  const out = await adbText(
+    withSerial(serial, ["shell", "am", "instrument", "-w", "-e", arg, String(value), MINI_CLICKER]),
+    { timeout: 30000 }
+  );
+  // adbText resolves to {code, stdout, stderr} — the verdict is a stdout line.
+  const line = String((out && out.stdout) || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => /^(OK|FAILED|NOT_FOUND|NOT_CLICKABLE|ERROR)\b/.test(l));
+  if (!line) {
+    // No verdict at all means the helper is not installed (or instrumentation was
+    // refused) — say so plainly rather than reporting a mysterious failure.
+    throw new Error(
+      "mini-panel click helper did not respond — install it with: " +
+        "adb install -r -t tools/mini-clicker/build/mini-clicker.apk"
+    );
+  }
+  if (!line.startsWith("OK")) throw new Error(`mini-panel click ${line}`);
+  return line;
 }
 
 export function inputText(serial, text) {
@@ -335,26 +474,6 @@ export async function clearAppData(serial, appId) {
     throw new Error(`pm clear ${appId} failed: ${(stdout + stderr).trim() || "no output"}`);
   }
   return stdout;
-}
-
-/**
- * Show a message on the device. The terminal app runs fullscreen/immersive, so
- * toasts and heads-up notification banners are suppressed — the only reliably
- * visible surface is the notification shade. So we post a notification and open
- * the shade. The whole `cmd notification post` command is sent as one shell
- * string so the remote shell parses the quotes and the title/text (which contain
- * spaces) survive intact. Best-effort: never throws.
- */
-export async function showMessage(serial, title, text, { expand = true } = {}) {
-  const clean = (s) => String(s).replace(/[\r\n]+/g, " ").replace(/'/g, ""); // strip quotes/newlines (also avoids shell-injection)
-  const t = clean(title);
-  const b = clean(text);
-  try {
-    await adbText(withSerial(serial, ["shell", `cmd notification post -S bigtext -t '${t}' ntr_result '${b}'`]));
-    if (expand) await adbText(withSerial(serial, ["shell", "cmd", "statusbar", "expand-notifications"]));
-  } catch {
-    /* non-fatal — a missing message must never fail a run */
-  }
 }
 
 /** Map the device's localhost:<port> to the host's same port, so the terminal's
@@ -430,13 +549,27 @@ export function spawnLogcat(serial, extraArgs = []) {
 
 /** Dump whatever is currently in the log ring buffer and exit (no streaming).
  *  Lets the UI backfill from history instead of only seeing lines that arrive
- *  after Start. Best-effort — returns "" on failure. */
-export async function dumpLogcat(serial, { timeout = 20000 } = {}) {
+ *  after Start.
+ *
+ *  Draining the buffer over adb-on-wi-fi takes ~30s on these terminals, so the
+ *  old 20s budget expired every time — and the failure was swallowed into "",
+ *  which the UI reported as "log buffer is empty". It now gets room to finish
+ *  and throws when it does not, so a timeout reads as a timeout. */
+export async function dumpLogcat(serial, { timeout = 120000 } = {}) {
+  const { stdout } = await adbText(withSerial(serial, ["logcat", "-d", "-v", "threadtime"]), { timeout });
+  return stdout;
+}
+
+/** Grow the logcat ring buffer. These units ship a 256 KiB main buffer and carry a
+ *  vendor app that spams stack traces non-stop, which evicts the terminal's HTTP
+ *  log (~50 KB per login) within a couple of minutes — so a dump taken after a
+ *  flow finds nothing. Resets to the default on reboot, so set it every time.
+ *  Best-effort — never throws. */
+export async function setLogBufferSize(serial, size = "16M") {
   try {
-    const { stdout } = await adbText(withSerial(serial, ["logcat", "-d", "-v", "threadtime"]), { timeout });
-    return stdout;
+    await adbText(withSerial(serial, ["logcat", "-G", size]), { timeout: 8000 });
   } catch {
-    return "";
+    /* ignore — a smaller buffer still streams, it just forgets sooner */
   }
 }
 
@@ -450,26 +583,20 @@ export async function clearLogcat(serial) {
   }
 }
 
-/** Dump error-level logcat lines (priority E and fatal F) and exit. Parses the
- *  threadtime format into {level, tag, message, pid}; unparseable continuation
- *  lines (e.g. stack-trace frames) are skipped. Best-effort — returns [] on failure. */
-export async function logcatErrors(serial, { timeout = 15000 } = {}) {
-  let stdout = "";
+/**
+ * The installed versionName of a package, e.g. "14.2.1" — null if the package
+ * isn't installed or the read fails (callers treat it as "unknown", never fatal).
+ * dumpsys prints several versionName lines on some builds; the first is the
+ * active one.
+ */
+export async function packageVersion(serial, pkg) {
   try {
-    ({ stdout } = await adbText(withSerial(serial, ["logcat", "-d", "-v", "threadtime", "*:E"]), { timeout }));
+    const { stdout } = await adbText(withSerial(serial, ["shell", "dumpsys", "package", pkg]), { timeout: 15000 });
+    const m = stdout.match(/versionName=(\S+)/);
+    return m ? m[1].trim() : null;
   } catch {
-    return [];
+    return null;
   }
-  const errors = [];
-  // \r* not \r?: adb on Windows emits "\r\r\n", and a leftover \r makes the
-  // trailing "(.*)$" below fail on every line (silently yielding no errors).
-  for (const line of stdout.split(/\r*\n/)) {
-    // MM-DD HH:MM:SS.mmm  PID  TID L TAG: message
-    const m = line.match(/^\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+(\d+)\s+\d+\s+([EF])\s+(.*?)\s*:\s?(.*)$/);
-    if (!m) continue;
-    errors.push({ pid: m[1], level: m[2], tag: m[3].trim(), message: m[4] });
-  }
-  return errors;
 }
 
 /** Package name of the app currently in the foreground (best-effort, null if unknown). */

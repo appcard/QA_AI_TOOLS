@@ -19,5 +19,54 @@
     "parentId": "ntr",
     "createdAt": "2026-07-09T12:11:39.162Z",
     "updatedAt": "2026-07-09T12:11:39.162Z"
+  },
+  {
+    "id": "regression",
+    "name": "Regression",
+    "parentId": "ntr",
+    "createdAt": "2026-09-10T05:46:38.712Z",
+    "updatedAt": "2026-09-10T05:46:38.712Z"
+  },
+  {
+    "id": "general",
+    "name": "General",
+    "parentId": "ntr",
+    "createdAt": "2026-09-10T09:34:03.360Z",
+    "updatedAt": "2026-09-10T09:34:03.360Z"
+  },
+  {
+    "id": "web",
+    "name": "Web",
+    "parentId": "ntr",
+    "createdAt": "2026-09-10T10:34:48.582Z",
+    "updatedAt": "2026-09-10T10:34:48.582Z"
+  },
+  {
+    "id": "mini-site",
+    "name": "Mini Screen",
+    "parentId": "ntr",
+    "createdAt": "2026-09-10T10:54:55.851Z",
+    "updatedAt": "2026-10-20T12:34:00.085Z"
+  },
+  {
+    "id": "network",
+    "name": "Network",
+    "parentId": "ntr",
+    "createdAt": "2026-09-15T13:45:48.796Z",
+    "updatedAt": "2026-09-15T13:45:52.758Z"
+  },
+  {
+    "id": "pos-connection",
+    "name": "POS connection",
+    "parentId": null,
+    "createdAt": "2026-09-16T12:12:05.968Z",
+    "updatedAt": "2026-09-16T12:12:05.968Z"
+  },
+  {
+    "id": "e2e",
+    "name": "E2E Flows",
+    "parentId": null,
+    "createdAt": "2026-09-16T14:00:00.000Z",
+    "updatedAt": "2026-09-16T14:00:00.000Z"
   }
 ]

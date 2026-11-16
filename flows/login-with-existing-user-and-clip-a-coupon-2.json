@@ -1,0 +1,95 @@
+{
+  "name": "Login with existing user and clip a coupon",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000
+    },
+    {
+      "name": "Screen 3",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Coupons"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle"
+        }
+      ]
+    }
+  ],
+  "folderId": "regression",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "screen": "Screen 3"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle",
+      "screen": "Screen 3"
+    }
+  ],
+  "variables": [
+    {
+      "name": "phone",
+      "env": "NTR_LOGIN_PHONE",
+      "secret": false
+    }
+  ],
+  "id": "login-with-existing-user-and-clip-a-coupon-2",
+  "createdAt": "2026-09-10T06:27:09.180Z",
+  "updatedAt": "2026-09-10T06:27:09.180Z"
+}

@@ -1,0 +1,10 @@
+{
+  "loginPhone": "4132300001",
+  "posnetUser": "orena",
+  "posnetPass": "Barazani123!",
+  "chromeUserDataDir": "C:\\Users\\orenb\\AppData\\Local\\Google\\Chrome\\DebugProfile",
+  "chromeCdp": "http://127.0.0.1:9222",
+  "virtualPasskey": "C:\\NTR\\autumation\\secrets\\teleport-passkey.json",
+  "smtpUrl": "smtps://orenaamit%40gmail.com:usokbcflwtcqykat@smtp.gmail.com:465",
+  "emailMode": "preview"
+}

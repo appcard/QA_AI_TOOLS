@@ -1,0 +1,1291 @@
+{
+  "name": "Keypad - Terms of Use and Privacy Policy links",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "regression",
+  "variables": [],
+  "screens": [
+    {
+      "name": "Links On Keypad",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "value": "you agree to AppCard's"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Terms of Use",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "value": "Privacy Policy",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_terms"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_privacy_policy"
+        }
+      ]
+    },
+    {
+      "name": "Terms Of Use Opens",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/tv_terms"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "wait",
+          "ms": 2500
+        },
+        {
+          "type": "screenshot",
+          "name": "terms-of-use-top"
+        }
+      ]
+    },
+    {
+      "name": "Terms Of Use Scrolled To End",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "wait",
+          "ms": 1500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "terms-of-use-bottom"
+        }
+      ]
+    },
+    {
+      "name": "Terms Of Use Back At Top",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "wait",
+          "ms": 1500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "terms-of-use-top-again"
+        }
+      ]
+    },
+    {
+      "name": "Terms Of Use Closes",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Policy Opens",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/tv_privacy_policy"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "wait",
+          "ms": 2500
+        },
+        {
+          "type": "screenshot",
+          "name": "privacy-policy-top"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Policy Scrolled To End",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 1240,
+          "x2": 400,
+          "y2": 60,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "wait",
+          "ms": 1500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "privacy-policy-bottom"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Policy Back At Top",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 60,
+          "x2": 400,
+          "y2": 1240,
+          "duration": 60,
+          "wait": 700
+        },
+        {
+          "type": "wait",
+          "ms": 1500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "privacy-policy-top-again"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Policy Closes",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa_close"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_ccpa"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 20000,
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "assertVisible",
+      "value": "you agree to AppCard's",
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Terms of Use",
+      "exact": true,
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Privacy Policy",
+      "exact": true,
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_terms",
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_privacy_policy",
+      "screen": "Links On Keypad"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/tv_terms",
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "timeout": 15000,
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "wait",
+      "ms": 2500,
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "screenshot",
+      "name": "terms-of-use-top",
+      "screen": "Terms Of Use Opens"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "wait",
+      "ms": 1500,
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "screenshot",
+      "name": "terms-of-use-bottom",
+      "screen": "Terms Of Use Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "wait",
+      "ms": 1500,
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "screenshot",
+      "name": "terms-of-use-top-again",
+      "screen": "Terms Of Use Back At Top"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Terms Of Use Closes"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 10000,
+      "screen": "Terms Of Use Closes"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Terms Of Use Closes"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/tv_privacy_policy",
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "timeout": 15000,
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "wait",
+      "ms": 2500,
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "screenshot",
+      "name": "privacy-policy-top",
+      "screen": "Privacy Policy Opens"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 1240,
+      "x2": 400,
+      "y2": 60,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "wait",
+      "ms": 1500,
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "screenshot",
+      "name": "privacy-policy-bottom",
+      "screen": "Privacy Policy Scrolled To End"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 60,
+      "x2": 400,
+      "y2": 1240,
+      "duration": 60,
+      "wait": 700,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "wait",
+      "ms": 1500,
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "screenshot",
+      "name": "privacy-policy-top-again",
+      "screen": "Privacy Policy Back At Top"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa_close",
+      "screen": "Privacy Policy Closes"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 10000,
+      "screen": "Privacy Policy Closes"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_ccpa",
+      "screen": "Privacy Policy Closes"
+    }
+  ],
+  "id": "keypad-terms-of-use-and-privacy-policy-links",
+  "createdAt": "2026-09-10T10:57:18.831Z",
+  "updatedAt": "2026-09-10T10:57:18.831Z"
+}

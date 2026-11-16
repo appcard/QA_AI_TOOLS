@@ -1,3 +1,7 @@
+// stepSentence lives in step-sentence.js so the server's failure report speaks
+// the same plain English the editor and the run log do.
+import { stepSentence } from "./step-sentence.js";
+
 // ---------- State ----------
 const state = {
   devices: [],
@@ -14,6 +18,11 @@ const state = {
   editingStepIndex: null,
   currentRunId: null,
   runFlowSelection: new Set(),
+  flowSelection: new Set(), // flows ticked in the Flows tree, for copying to a folder
+  timings: {}, // per-flow {lastMs, avgMs, samples, recent[]} from the run history
+  history: [], // last fetched /api/runs, so the two history views need no refetch
+  historyByTest: false, // History tab: roll the runs up per test instead of listing them
+  home: true, // landing page: welcome text only, no flow list beside it
   screens: [], // reusable assertion targets
   editingScreen: null,
   screenSections: [], // section-name registry
@@ -49,51 +58,41 @@ function screenImageUrl(screen, lang) {
 
 // ---------- Step schema (drives the dynamic step form + summaries) ----------
 const STEP_TYPES = {
-  launchApp: { label: "Launch app", fields: [{ k: "appId", t: "text", ph: "com.package (blank = flow default)" }] },
-  forceStop: { label: "Force stop", fields: [{ k: "appId", t: "text", ph: "com.package (blank = flow default)" }] },
-  tapText: { label: "Tap by text", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
-  tapId: { label: "Tap by resource-id", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
-  tapDesc: { label: "Tap by content-desc", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
-  tapIfPresent: { label: "Tap if present (optional)", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
-  tap: { label: "Tap coordinates", fields: [{ k: "x", t: "num", req: 1 }, { k: "y", t: "num", req: 1 }] },
+  launchApp: { label: "Open the app", fields: [{ k: "appId", t: "text", ph: "leave blank for the flow's app" }] },
+  forceStop: { label: "Close the app", fields: [{ k: "appId", t: "text", ph: "leave blank for the flow's app" }] },
+  tapText: { label: "Tap a button or text", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
+  tapId: { label: "Tap by element id", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
+  tapDesc: { label: "Tap by content description", fields: [{ k: "value", t: "text", req: 1 }, { k: "exact", t: "check" }] },
+  tapIfPresent: { label: "Tap only if it is there", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
+  assertMatches: { label: "Check text matches a pattern", fields: [{ k: "value", t: "text", req: 1, ph: "e.g. points_total" }, { k: "pattern", t: "text", req: 1, ph: String.raw`^\d{3}-\d{3}$` }, { k: "by", t: "select", opts: ["id", "text", "desc"] }, { k: "exact", t: "check" }] },
+  scrollTo: { label: "Scroll until something is visible", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }, { k: "max", t: "num", ph: "8" }, { k: "wait", t: "num", ph: "700" }] },
+  tapWhilePresent: { label: "Tap until it is gone", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }, { k: "max", t: "num", ph: "30" }, { k: "wait", t: "num", ph: "1500" }, { k: "whileId", t: "text", ph: "optional" }] },
+  tap: { label: "Tap exact coordinates", fields: [{ k: "x", t: "num", req: 1 }, { k: "y", t: "num", req: 1 }] },
   inputText: { label: "Type text", fields: [{ k: "value", t: "text", req: 1 }] },
-  enterNumber: { label: "Enter number (keypad)", fields: [{ k: "value", t: "text", req: 1, ph: "digits or {{phone}}" }] },
-  pressKey: { label: "Press key", fields: [{ k: "key", t: "select", opts: ["back", "home", "enter", "tab", "del", "menu"] }] },
-  swipe: { label: "Swipe", fields: [{ k: "x1", t: "num" }, { k: "y1", t: "num" }, { k: "x2", t: "num" }, { k: "y2", t: "num" }, { k: "duration", t: "num", ph: "ms" }] },
-  wait: { label: "Wait (fixed)", fields: [{ k: "ms", t: "num", ph: "milliseconds" }] },
-  waitForText: { label: "Wait for text", fields: [{ k: "value", t: "text", req: 1 }, { k: "timeout", t: "num", ph: "ms (def 10000)" }, { k: "exact", t: "check" }] },
-  waitForId: { label: "Wait for resource-id", fields: [{ k: "value", t: "text", req: 1 }, { k: "timeout", t: "num", ph: "ms" }] },
-  assertVisible: { label: "Assert visible", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
-  assertNotVisible: { label: "Assert NOT visible", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
-  screenshot: { label: "Screenshot", fields: [{ k: "name", t: "text", ph: "label" }] },
-  abCapture: { label: "A/B capture (screenshot + count)", fields: [{ k: "value", t: "text", ph: "test name (e.g. credit-card)" }, { k: "wait", t: "num", ph: "ms before capture (optional)" }] },
+  enterNumber: { label: "Enter a number on the keypad", fields: [{ k: "value", t: "text", req: 1, ph: "4132300001 or {{phone}}" }] },
+  pressKey: { label: "Press a hardware key", fields: [{ k: "key", t: "select", opts: ["back", "home", "enter", "tab", "del", "menu"] }] },
+  swipe: { label: "Swipe", fields: [{ k: "x1", t: "num" }, { k: "y1", t: "num" }, { k: "x2", t: "num" }, { k: "y2", t: "num" }, { k: "duration", t: "num", ph: "300" }] },
+  wait: { label: "Wait a few seconds", fields: [{ k: "ms", t: "num", ph: "1000" }] },
+  waitForText: { label: "Wait for text to appear", fields: [{ k: "value", t: "text", req: 1 }, { k: "timeout", t: "num", ph: "10000" }, { k: "exact", t: "check" }] },
+  waitForId: { label: "Wait for an element id", fields: [{ k: "value", t: "text", req: 1 }, { k: "timeout", t: "num", ph: "10000" }] },
+  assertVisible: { label: "Check something is on screen", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
+  assertNotVisible: { label: "Check something is NOT on screen", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
+  screenshot: { label: "Take a screenshot", fields: [{ k: "name", t: "text", ph: "e.g. after-login" }] },
+  abCapture: { label: "Capture for the A/B report", fields: [{ k: "value", t: "text", ph: "e.g. credit-card" }, { k: "wait", t: "num", ph: "0" }] },
 };
 
-function stepSummary(s) {
-  switch (s.type) {
-    case "launchApp": return s.appId || "(flow default)";
-    case "forceStop": return s.appId || "(flow default)";
-    case "tapText": return `"${s.value}"${s.exact ? " (exact)" : ""}`;
-    case "tapId": return s.value;
-    case "tapDesc": return `"${s.value}"`;
-    case "tapIfPresent": return `${s.by || "text"}: "${s.value}"${s.exact ? " (exact)" : ""} — optional`;
-    case "tap": return `(${s.x}, ${s.y})`;
-    case "inputText": return `"${s.value}"`;
-    case "enterNumber": return `keypad: ${s.value}`;
-    case "pressKey": return s.key;
-    case "swipe": return `(${s.x1},${s.y1}) → (${s.x2},${s.y2})`;
-    case "wait": return `${s.ms || 1000}ms`;
-    case "waitForText":
-    case "waitForId": return `"${s.value}"`;
-    case "assertVisible":
-    case "assertNotVisible": return `${s.by || "text"}: "${s.value}"`;
-    case "screenshot": return s.name || "";
-    case "abCapture": return `A/B: ${s.value || "ab"}`;
-    // Synthetic (engine-injected) step for an optional screen — never authored.
-    case "screenGuard": return `is "${s.screenName}" showing?`;
-    default: return "";
-  }
-}
+// One plain-English line per step. The editor rows, the inspector and the run log
+// all read this, so nobody has to decode `tapText` or a bare resource-id.// Grouping for the "Add step" dropdown: the handful of steps most flows are made
+// of first, the fiddly targeting ones last. Anything missing here still shows up
+// under "Other", so a new step type can never go invisible.
+const STEP_GROUPS = [
+  ["Common", ["tapText", "inputText", "enterNumber", "waitForText", "wait"]],
+  ["Checks", ["assertVisible", "assertNotVisible", "assertMatches"]],
+  ["Pictures & reports", ["screenshot", "abCapture"]],
+  ["When tapping by text isn't enough", ["tapId", "tapDesc", "tapIfPresent", "tapWhilePresent", "scrollTo", "waitForId"]],
+  ["Device & app", ["tap", "swipe", "pressKey", "launchApp", "forceStop"]],
+];
+
 
 // ---------- Utilities ----------
 const $ = (sel) => document.querySelector(sel);
@@ -208,6 +207,7 @@ async function loadDevices() {
       else { state.activeSerial = online[0].serial; sel.value = online[0].serial; }
     }
     updateDeviceMeta();
+    watchDeviceConfig(state.activeSerial);
   } catch (e) {
     // "Failed to fetch" is the browser giving up on this page's own server, not
     // anything adb said — labelling it "adb error" sends people to the cable.
@@ -224,6 +224,7 @@ function updateDeviceMeta() {
   // The model no longer shows in the dropdown once the device is named, and the
   // top bar has no room for it — so it lives in the tooltip.
   meta.title = d && d.model ? d.model : "";
+  syncLiveMirror();
 }
 
 // ---------- Device names ----------
@@ -409,6 +410,27 @@ async function wirelessDisconnect(serial, forget) {
 // half of the image is drawn from the nodes' bounds and text. It is a wireframe,
 // not a capture, and the image says so rather than passing it off as one.
 const MINI_SRC = { w: 480, h: 320 }; // the mini subtree's layout box
+// The panel's own colours come from the skin the terminal downloads at runtime and
+// nothing readable on the device reports them — so these are sampled off the main
+// screen, which wears the same skin: near-black text and indigo accents on a light
+// grey-lavender ground. Tune them here if a unit's skin looks different.
+const MINI_COLORS = {
+  bg: "#f2f2fd",     // main screen's background
+  edge: "#d9d8d6",   // its divider grey
+  text: "#141414",   // its body text
+  note: "#3c4aa6",   // its indigo — secondary text and our own notes
+  faint: "#8084e9",  // the lighter indigo, for placeholder labels
+};
+// Layouts name each view's colour and font by role (see tools/mini-skin). Only some
+// views carry one — the rest take the skin's default, which is the body colour here.
+const MINI_ROLE_COLORS = {
+  primary: MINI_COLORS.note, accent: MINI_COLORS.faint, footer: MINI_COLORS.note,
+  benefit: "#e86c0c", indication: "#2ea043", indication_bad: "#e5484d",
+  indication_warning: "#d29922", transparent: null,
+};
+const MINI_ROLE_WEIGHTS = { light: 300, regular: 400, bold: 700, heavy: 800 };
+const miniFont = (style, px) =>
+  `${style.font === "italic" ? "italic " : ""}${MINI_ROLE_WEIGHTS[style.font] || 400} ${px}px ${SHOT_FONT}`;
 const SHOT_PAD = 24;
 const SHOT_FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
@@ -444,19 +466,67 @@ function wrapToWidth(ctx, text, maxW) {
   return lines.length ? lines : [""];
 }
 
+// The app's own numbers for the panel's views — text sizes, gravity, padding, icon
+// PNGs — pulled out of the terminal APK by tools/mini-skin/extract.mjs. Without it
+// the panel is still drawn, just with guessed sizes.
+const miniSkin = { views: {}, byText: {}, images: {} };
+const miniIcons = {}; // drawable name -> decoded Image, once it has loaded
+(async () => {
+  try {
+    const skin = await (await fetch("mini-skin/skin.json")).json();
+    Object.assign(miniSkin, skin);
+    for (const [name, file] of Object.entries(skin.images || {})) {
+      const img = new Image();
+      img.onload = () => (miniIcons[name] = img);
+      img.src = "mini-skin/" + file;
+    }
+  } catch { /* not extracted on this checkout — fall back to the guessed layout */ }
+})();
+
+const miniStyleOf = (n) =>
+  miniSkin.views[(n.resourceId || "").split("/").pop()] || miniSkin.byText[n.text] || {};
+
+// One view's text, at the size and alignment the app gives it. Wrapped to the view's
+// own box and shrunk only when the real size genuinely does not fit — which is what
+// the panel itself does with maxLines + ellipsize.
+function drawMiniText(ctx, text, box, style, px) {
+  const pad = (style.padding || 0) * box.scale;
+  const maxW = Math.max(8, box.w - pad * 2);
+  let lines;
+  for (;; px--) {
+    ctx.font = miniFont(style, px);
+    lines = wrapToWidth(ctx, text, maxW);
+    const capped = style.maxLines ? lines.slice(0, style.maxLines) : lines;
+    if (px <= 8 || (capped.length === lines.length && lines.length * px * 1.25 <= box.h - pad)) {
+      lines = capped;
+      break;
+    }
+  }
+  const align = style.align || "center";
+  ctx.textAlign = align;
+  ctx.textBaseline = "middle";
+  const tx = align === "left" ? box.x + pad : align === "right" ? box.x + box.w - pad : box.x + box.w / 2;
+  const blockH = (lines.length - 1) * px * 1.25;
+  const valign = style.valign || "middle";
+  const ty = valign === "top" ? box.y + pad + px / 2
+    : valign === "bottom" ? box.y + box.h - pad - blockH - px / 2
+    : box.y + box.h / 2 - blockH / 2;
+  lines.forEach((line, i) => ctx.fillText(line, tx, ty + i * px * 1.25));
+}
+
 function drawMiniPanel(ctx, x, y, w, h, mini, note) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = "#0d0f14";
+  ctx.fillStyle = MINI_COLORS.bg;
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#3a4152";
+  ctx.strokeStyle = MINI_COLORS.edge;
   ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, w - 2, h - 2);
 
   if (!mini) {
     // Wrapped rather than shrunk to one line: these notes are sentences, and the
     // reason the panel is missing is the only thing there is to read here.
-    ctx.fillStyle = "#8b93a7";
+    ctx.fillStyle = MINI_COLORS.note;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const px = Math.max(12, Math.round(h / 16));
@@ -484,22 +554,37 @@ function drawMiniPanel(ctx, x, y, w, h, mini, note) {
     if (bw <= 1 || bh <= 1) continue;
     const cx = (b.x1 * sx + b.x2 * sx) / 2;
     const cy = (b.y1 * sy + b.y2 * sy) / 2;
+    const style = miniStyleOf(n);
+    const box = { x: b.x1 * sx, y: b.y1 * sy, w: bw, h: bh, scale: sy };
+    const icon = style.image && miniIcons[style.image];
     if (n.text) {
-      ctx.fillStyle = "#f2f5fa";
-      fitFont(ctx, n.text, bw - 6, Math.min(bh * 0.62, 30));
-      ctx.fillText(n.text, cx, cy);
+      // A role the layout named wins; everything else is the skin's body colour.
+      const role = style.color && MINI_ROLE_COLORS[style.color];
+      if (role === null) continue; // transparent: the app draws nothing here
+      ctx.fillStyle = role || MINI_COLORS.text;
+      // The app's own text size where the APK gave us one; otherwise fill the box.
+      drawMiniText(ctx, n.text, box, style,
+                   Math.round(style.textSize ? style.textSize * sy : Math.min(bh * 0.62, 30)));
+    } else if (icon) {
+      // A real icon out of the APK, drawn centre-inside like an ImageView would.
+      const k = Math.min(bw / icon.width, bh / icon.height);
+      ctx.drawImage(icon, cx - (icon.width * k) / 2, cy - (icon.height * k) / 2,
+                    icon.width * k, icon.height * k);
     } else if (/Image(View|Button)$/.test(n.className)) {
-      // An image the panel is showing: we have no pixels for it, only where it
-      // sits and what it is called.
+      // An image with no pixels of ours — the panel loads most of them from the
+      // skin it downloads, so all we have is where it sits and what it is called.
       ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = "#39506e";
+      ctx.strokeStyle = MINI_COLORS.faint;
       ctx.lineWidth = 1;
-      ctx.strokeRect(b.x1 * sx, b.y1 * sy, bw, bh);
+      ctx.strokeRect(box.x, box.y, bw, bh);
       ctx.setLineDash([]);
       const id = (n.resourceId || "").split("/").pop();
-      if (id && bh > 14) {
-        ctx.fillStyle = "#6c7f9c";
-        fitFont(ctx, id, bw - 6, Math.min(bh * 0.4, 14));
+      ctx.fillStyle = MINI_COLORS.faint;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      // Only when the name actually fits — a label spilling out of its box reads
+      // as a rendering bug rather than as "an icon lives here".
+      if (id && bh > 14 && fitFont(ctx, id, bw - 6, Math.min(bh * 0.4, 14)) > 8) {
         ctx.fillText(id, cx, cy);
       }
     }
@@ -597,9 +682,15 @@ async function captureScreens() {
 
 // ---------- Flows ----------
 async function loadFlows() {
-  const [flows, folders] = await Promise.all([api("/api/flows"), api("/api/folders")]);
+  const [flows, folders, timings] = await Promise.all([
+    api("/api/flows"),
+    api("/api/folders"),
+    // Durations are nice-to-have: a failure here must not stop the list rendering.
+    api("/api/flow-timings").catch(() => ({})),
+  ]);
   state.flows = flows;
   state.folders = folders;
+  state.timings = timings || {};
   renderFlowList();
   renderRunFlowList();
   refreshFlowValidations(); // warn badges; does not block the list
@@ -625,9 +716,35 @@ function flowMatches(flow, q) {
   return hay.includes(q);
 }
 
+// Last/average run time for a flow, as shown in the Flows tree and the Run picker.
+// Absent means the flow has never finished a passing run.
+function timingLabel(flowId) {
+  const t = state.timings[flowId];
+  if (!t || !t.samples) return "not timed yet";
+  return `last ${fmtDuration(t.lastMs)} · avg ${fmtDuration(t.avgMs)} (${t.samples} run${t.samples === 1 ? "" : "s"})`;
+}
+
+// The flow's last few results as coloured squares, oldest on the left. Gives the
+// Run picker an at-a-glance "is this test flaky?" without opening History.
+function recentResults(flowId) {
+  const recent = (state.timings[flowId] || {}).recent || [];
+  if (!recent.length) return null;
+  const wrap = el("span", "run-flow-runs");
+  // Server sends newest first; read left-to-right as a timeline instead.
+  for (const r of [...recent].reverse()) {
+    const dot = el("span", "run-dot " + r.status);
+    dot.title = `${r.status}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}${r.durationMs != null ? " · " + fmtDuration(r.durationMs) : ""}`;
+    wrap.appendChild(dot);
+  }
+  return wrap;
+}
+
 function renderFlowList() {
   const ul = $("#flowItems");
   ul.innerHTML = "";
+  // Flows can be deleted or renamed under a stale selection — drop what is gone.
+  for (const id of [...state.flowSelection]) if (!flowById(id)) state.flowSelection.delete(id);
+  renderFlowSelectBar();
   const q = (state.flowFilter || "").trim().toLowerCase();
   if (q) {
     // While searching, collapse the folder tree into a flat list of matches.
@@ -643,6 +760,13 @@ function renderFlowList() {
     ul.appendChild(el("li", "folder-empty", "No flows yet — create one or a folder."));
 }
 
+// The copy bar only exists while something is ticked.
+function renderFlowSelectBar() {
+  const n = state.flowSelection.size;
+  $("#flowSelectBar").classList.toggle("hidden", n === 0);
+  $("#flowSelectCount").textContent = `${n} selected`;
+}
+
 function folderNode(folder, depth) {
   const li = el("li", "folder-node");
   makeDropTarget(li, folder.id);
@@ -651,7 +775,22 @@ function folderNode(folder, depth) {
   row.style.paddingLeft = 8 + depth * 14 + "px";
   row.draggable = true;
   const expanded = state.expandedFolders.has(folder.id);
+  // Ticks the folder's whole subtree, so a folder can be copied in one go.
+  const ids = subtreeFlowIds(folder.id);
+  const picked = ids.filter((id) => state.flowSelection.has(id)).length;
+  const cb = el("input");
+  cb.type = "checkbox";
+  cb.className = "flow-pick";
+  cb.checked = ids.length > 0 && picked === ids.length;
+  cb.indeterminate = picked > 0 && picked < ids.length;
+  cb.disabled = ids.length === 0;
+  cb.onclick = (e) => e.stopPropagation(); // don't collapse the folder
+  cb.onchange = () => {
+    ids.forEach((id) => (cb.checked ? state.flowSelection.add(id) : state.flowSelection.delete(id)));
+    renderFlowList();
+  };
   row.append(
+    cb,
     el("span", "caret", expanded ? "▾" : "▸"),
     el("span", "folder-name", "📁 " + folder.name)
   );
@@ -701,15 +840,43 @@ function flowNode(flow, depth) {
   li.draggable = true;
   li.title = flow.name;
   const fname = el("div", "fname");
-  fname.appendChild(document.createTextNode(flow.name));
+  // Tick to build up a selection for "Copy to folder…" (same pattern as the Run
+  // picker). The click is kept off the row so ticking doesn't also open the flow.
+  const cb = el("input");
+  cb.type = "checkbox";
+  cb.className = "flow-pick";
+  cb.checked = state.flowSelection.has(flow.id);
+  cb.onclick = (e) => e.stopPropagation();
+  cb.onchange = () => {
+    cb.checked ? state.flowSelection.add(flow.id) : state.flowSelection.delete(flow.id);
+    renderFlowList();
+  };
+  fname.appendChild(cb);
+  const nameText = el("span", "flow-name-text");
+  nameText.textContent = flow.name || "";
+  fname.appendChild(nameText);
   const fv = state.validation?.flows?.[flow.id];
   if (fv && fv.ok === false) {
     const b = el("span", "val-badge", "!");
     b.title = (fv.errors || []).join("\n");
     fname.appendChild(b);
   }
+  const dup = el("button", "btn small flow-dup", "Clone");
+  dup.type = "button";
+  dup.title = "\u05e9\u05db\u05e4\u05d5\u05dc \u05d4\u05d1\u05d3\u05d9\u05e7\u05d4 \u05d1\u05d0\u05d5\u05ea\u05d4 \u05ea\u05d9\u05e7\u05d9\u05d9\u05d4";
+  dup.onmousedown = (e) => e.stopPropagation();
+  dup.onclick = (e) => { e.stopPropagation(); openDupModal(flow.id); };
+  fname.appendChild(dup);
   li.appendChild(fname);
-  li.appendChild(el("div", "fmeta", `${flow.steps?.length || 0} steps · ${flow.appId || "no app"}`));
+  // App id is the same string on every NTR flow, so it only cost row height here.
+  li.appendChild(el("div", "fmeta", `${flow.steps?.length || 0} steps`));
+  li.appendChild(el("div", "fmeta", timingLabel(flow.id)));
+  if (String(flow.diffNote || "").trim()) {
+    const note = el("div", "fmeta flow-diff-mini");
+    note.textContent = String(flow.diffNote).trim();
+    note.title = String(flow.diffNote).trim();
+    li.appendChild(note);
+  }
   li.onclick = () => selectFlow(flow.id);
   li.ondragstart = (e) => {
     state.drag = { type: "flow", id: flow.id };
@@ -852,6 +1019,159 @@ async function saveFolder() {
     toast("Folder saved");
   } catch (e) { toast(e.message, true); }
 }
+// ---------- Copy flows modal ----------
+// Copies are independent flows, so a folder like Regression holds its own snapshot
+// of a test and editing it there never touches the original.
+function openCopyModal() {
+  const ids = [...state.flowSelection];
+  if (!ids.length) return toast("Tick the flows you want to copy first", true);
+  const single = ids.length === 1 ? flowById(ids[0]) : null;
+  $("#copyModalTitle").textContent = single ? "Copy flow" : `Copy ${ids.length} flows`;
+  $("#copyModalWhat").textContent = single
+    ? `Copying “${single.name}”.`
+    : ids.map((id) => flowById(id)?.name).filter(Boolean).join(", ");
+  // Renaming only makes sense for one flow; a batch keeps each source name.
+  $("#copyNameWrap").classList.toggle("hidden", !single);
+  $("#copyName").value = single ? single.name : "";
+
+  const sel = $("#copyFolder");
+  sel.innerHTML = "";
+  const rootOpt = el("option", null, "— None (top level) —"); rootOpt.value = "";
+  sel.appendChild(rootOpt);
+  for (const f of orderedFolders()) {
+    const o = el("option", null, " ".repeat(f.depth * 3) + f.name);
+    o.value = f.id;
+    sel.appendChild(o);
+  }
+  $("#copyModal").classList.remove("hidden");
+}
+async function saveCopy() {
+  const ids = [...state.flowSelection];
+  const folderId = $("#copyFolder").value || null;
+  const name = ids.length === 1 ? $("#copyName").value : null;
+  try {
+    // One request per flow — the copy endpoint takes a single id. A flow already in
+    // the target folder comes back as {skipped:true} rather than becoming a
+    // duplicate, so the two outcomes are counted separately.
+    const made = [];
+    const skipped = [];
+    for (const id of ids) {
+      const res = await api("/api/flows/" + id + "/copy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderId, name }),
+      });
+      (res && res.skipped ? skipped : made).push(res);
+    }
+    if (folderId) state.expandedFolders.add(folderId);
+    state.flowSelection.clear();
+    $("#copyModal").classList.add("hidden");
+    await loadFlows();
+    if (made.length === 1) await selectFlow(made[0].id);
+    const parts = [];
+    if (made.length) parts.push(`Copied ${made.length} flow${made.length === 1 ? "" : "s"}`);
+    if (skipped.length) parts.push(`${skipped.length} already there — skipped`);
+    // Nothing copied at all is worth a warning tone, not a success toast.
+    toast(parts.join(" · ") || "Nothing to copy", made.length === 0);
+  } catch (e) { toast(e.message, true); }
+}
+
+// A flow is the test. Duplicate keeps every stored field, lands in the same
+// folder, and will not save until the similar/different note is filled in.
+let dupSourceId = null;
+function uniqueCopyName(src) {
+  const base = String(src.name || "flow").trim() || "flow";
+  const folder = src.folderId ?? null;
+  const taken = new Set(
+    (state.flows || [])
+      .filter((f) => (f.folderId ?? null) === folder)
+      .map((f) => String(f.name || "").trim().toLowerCase())
+  );
+  let name = base + " (copy)";
+  let n = 2;
+  while (taken.has(name.toLowerCase())) name = base + " (copy " + n++ + ")";
+  return name;
+}
+function openDupModal(flowId) {
+  const flow = flowById(flowId) || (state.current && state.current.id === flowId ? state.current : null);
+  if (!flow) return;
+  dupSourceId = flowId;
+  $("#dupModalWhat").textContent = "\u05e9\u05db\u05e4\u05d5\u05dc \u05e9\u05dc \u201c" + (flow.name || flowId) + "\u201d. \u05d4\u05e2\u05d5\u05ea\u05e7 \u05d9\u05d9\u05e9\u05de\u05e8 \u05d1\u05d0\u05d5\u05ea\u05d4 \u05ea\u05d9\u05e7\u05d9\u05d9\u05d4.";
+  $("#dupNote").value = "";
+  $("#dupNoteErr").classList.add("hidden");
+  $("#dupSave").disabled = false;
+  $("#dupModal").classList.remove("hidden");
+  $("#dupNote").focus();
+}
+function appendDiffNote(wrap, flow) {
+  const text = String(flow.diffNote || "").trim();
+  if (!text) return;
+  const box = el("div", "flow-diff-note");
+  box.appendChild(el("div", "flow-diff-label", "\u05de\u05d4 \u05d3\u05d5\u05de\u05d4 \u05d5\u05de\u05d4 \u05e9\u05d5\u05e0\u05d4"));
+  const body = el("div", "flow-diff-body");
+  body.textContent = text;
+  box.appendChild(body);
+  wrap.appendChild(box);
+}
+async function saveDuplicate() {
+  const note = $("#dupNote").value.trim();
+  if (!note) {
+    $("#dupNoteErr").classList.remove("hidden");
+    $("#dupNote").focus();
+    return;
+  }
+  const id = dupSourceId;
+  if (!id) return;
+  const btn = $("#dupSave");
+  btn.disabled = true;
+  try {
+    const src = await api("/api/flows/" + encodeURIComponent(id));
+    const copy = JSON.parse(JSON.stringify(src));
+    delete copy.id;
+    delete copy.createdAt;
+    delete copy.updatedAt;
+    copy.name = uniqueCopyName(src);
+    copy.folderId = src.folderId ?? null;
+    copy.diffNote = note;
+    const saved = await api("/api/flows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(copy),
+    });
+    $("#dupModal").classList.add("hidden");
+    if (saved.folderId) state.expandedFolders.add(saved.folderId);
+    await loadFlows();
+    await selectFlow(saved.id);
+    toast("\u05d4\u05e9\u05db\u05e4\u05d5\u05dc \u05e0\u05e9\u05de\u05e8");
+  } catch (e) {
+    toast(e.message || "\u05d4\u05e9\u05db\u05e4\u05d5\u05dc \u05e0\u05db\u05e9\u05dc", true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Take the ticked flows off the list for good. This is how a test leaves the
+// Regression folder: its entries are independent copies, so deleting one there
+// removes it from the regression suite and never touches the original.
+async function removeSelected() {
+  const flows = [...state.flowSelection].map(flowById).filter(Boolean);
+  if (!flows.length) return toast("Tick the flows you want to remove first", true);
+  const names = flows.map((f) => "  • " + f.name).join("\n");
+  const n = flows.length, plural = n === 1 ? "" : "s";
+  if (!confirm(`Delete ${n} flow${plural}?\n\n${names}\n\nThis cannot be undone.`)) return;
+  try {
+    for (const f of flows) await api("/api/flows/" + f.id, { method: "DELETE" });
+    // The editor may be showing one of them — drop back to the welcome page.
+    if (state.current && flows.some((f) => f.id === state.current.id)) {
+      state.current = null;
+      renderEditor();
+    }
+    state.flowSelection.clear();
+    await loadFlows();
+    toast(`Removed ${n} flow${plural}`);
+  } catch (e) { toast(e.message, true); }
+}
+
 async function deleteFolder(id) {
   if (!confirm("Delete this folder?\nFlows and subfolders inside it move up to the parent level."))
     return;
@@ -863,11 +1183,15 @@ async function deleteFolder(id) {
   } catch (e) { toast(e.message, true); }
 }
 function newFlow() {
+  state.home = false;
+  applyHome();
   state.current = { name: "New flow", appId: "", tags: [], screens: [{ name: "Screen 1", steps: [] }] };
   renderEditor();
   renderFlowList();
 }
 async function selectFlow(id) {
+  state.home = false;
+  applyHome();
   state.current = normalizeScreens(await api("/api/flows/" + id));
   renderEditor();
   renderFlowList();
@@ -896,10 +1220,38 @@ function normalizeScreens(f) {
   return f;
 }
 
+// The landing page: shown in the editor pane until a flow is picked. The cards
+// mirror the side-nav tabs so the first click is never a guess.
+const WELCOME_HTML = `
+  <div class="welcome">
+    <h1>Welcome to <span>NTR Automation</span></h1>
+    <p class="welcome-lede">
+      Build, run and review automated tests against your AppCard terminals.
+      Please choose one of the items on the left to start your work — or jump straight in:
+    </p>
+    <div class="welcome-cards">
+      <button class="welcome-card" data-goto="flows"><b>Flows</b><span>Author and organise test flows</span></button>
+      <button class="welcome-card" data-goto="screens"><b>Screens</b><span>Name the terminal screens flows match on</span></button>
+      <button class="welcome-card" data-goto="run"><b>Run</b><span>Run flows on a connected terminal</span></button>
+      <button class="welcome-card" data-goto="logs"><b>Logs</b><span>Watch the terminal&#39;s live log stream</span></button>
+      <button class="welcome-card" data-goto="history"><b>History</b><span>Past runs, screenshots and A/B reports</span></button>
+      <button class="welcome-card" data-goto="settings"><b>Settings</b><span>Server, devices and retention</span></button>
+    </div>
+  </div>`;
+function wireWelcome(wrap) {
+  wrap.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => switchView(b.dataset.goto)));
+}
+
 function renderEditor() {
   const f = state.current;
   const wrap = $("#flowEditor");
-  if (!f) { wrap.innerHTML = '<div class="empty-state">Select a flow or create a new one.</div>'; return; }
+  if (!f) {
+    // Welcome text belongs to the landing page only; inside Flows an empty editor
+    // just prompts for a pick.
+    if (state.home) { wrap.innerHTML = WELCOME_HTML; wireWelcome(wrap); }
+    else wrap.innerHTML = `<div class="welcome"><p class="welcome-lede">Please choose a flow from the list on the left, or create a new one.</p></div>`;
+    return;
+  }
   wrap.innerHTML = "";
 
   const head = el("div", "editor-head");
@@ -911,9 +1263,13 @@ function renderEditor() {
   saveBtn.onclick = saveCurrent;
   actions.append(jsonBtn, saveBtn);
   if (f.id) {
+    const dup = el("button", "btn small", "Clone");
+    dup.type = "button";
+    dup.title = "\u05e9\u05db\u05e4\u05d5\u05dc \u05d4\u05d1\u05d3\u05d9\u05e7\u05d4 \u05d1\u05d0\u05d5\u05ea\u05d4 \u05ea\u05d9\u05e7\u05d9\u05d9\u05d4";
+    dup.onclick = () => openDupModal(f.id);
     const del = el("button", "btn small danger", "Delete");
     del.onclick = deleteCurrent;
-    actions.appendChild(del);
+    actions.append(dup, del);
   }
   head.appendChild(actions);
   wrap.appendChild(head);
@@ -926,10 +1282,12 @@ function renderEditor() {
     if (!r.ok) bannerHost.appendChild(validationBanner(r.errors, { tone: "warn" }));
   }).catch(() => {});
 
-  const grid = el("div", "editor-grid");
-  grid.appendChild(field("Name", inputFor("name", f.name)));
-  grid.appendChild(field("Assert final screen", screenSelect(f.expectScreen, (v) => { f.expectScreen = v || undefined; })));
-  wrap.appendChild(grid);
+  // The flow's name is the only thing worth filling in up here; the final-screen
+  // assertion lives on the last step's "Then assert screen" instead.
+  const nameField = field("Name", inputFor("name", f.name));
+  nameField.className = "field flow-name-field";
+  wrap.appendChild(nameField);
+  appendDiffNote(wrap, f);
   wrap.appendChild(flowVarsSection(f));
 
   // Screens — each is a named group of steps.
@@ -970,14 +1328,32 @@ function screenGroup(screen, si) {
   ctrls.append(up, down, insp, addStep, del);
   head.appendChild(ctrls);
   box.appendChild(head);
-  box.appendChild(screenWaitRow(screen));
-  box.appendChild(screenOptionalRow(screen));
+  box.appendChild(screenOptions(screen));
 
   const steps = el("div", "steps");
   screen.steps.forEach((s, i) => steps.appendChild(stepRow(s, si, i)));
   if (!screen.steps.length) steps.appendChild(el("div", "log-line", "&nbsp;&nbsp;No steps yet — add one or inspect the screen."));
   box.appendChild(steps);
   return box;
+}
+// The timing knobs matter on a handful of screens and confuse every other one,
+// so they fold away behind a line that says what they're currently set to.
+function screenOptions(screen) {
+  const d = el("details", "screen-opts");
+  const sum = el("summary");
+  sum.textContent = screenOptionsSummary(screen);
+  d.append(sum, screenWaitRow(screen), screenOptionalRow(screen));
+  // Keep the closed-state line honest as the knobs inside change.
+  d.addEventListener("change", () => { sum.textContent = screenOptionsSummary(screen); });
+  return d;
+}
+function screenOptionsSummary(screen) {
+  const w = screen.wait || {};
+  const bits = [w.type === "none" ? "starts straight away"
+    : w.type === "fixed" ? `waits ${(w.ms ?? 6000) / 1000} sec first`
+    : w.screenId ? `waits for "${screenName(w.screenId)}"` : "waits for the screen to load"];
+  if (screen.optional) bits.push("skipped when the screen isn't shown");
+  return `Timing — ${bits.join(", ")}`;
 }
 // "Before this screen" wait config. Default (no config) waits for the next
 // screen to load before acting on it; you can pin it to a specific screen
@@ -1110,8 +1486,7 @@ function inputFor(key, val, ph) {
 function stepRow(s, si, i) {
   const row = el("div", "step-row");
   row.appendChild(el("span", "step-num", String(i + 1)));
-  row.appendChild(el("span", "step-type", s.type));
-  row.appendChild(el("span", "step-desc", stepSummary(s)));
+  row.appendChild(el("span", "step-desc", stepSentence(s)));
   if (s.label) row.appendChild(el("span", "step-label", s.label));
   if (s.expectScreen) row.appendChild(el("span", "step-expect", `⇒ ${screenName(s.expectScreen)}`));
   const c = el("div", "step-ctrls");
@@ -1184,8 +1559,15 @@ function openStepModal(screenIndex, index) {
   const modal = $("#stepModal");
   const typeSel = $("#stepType");
   typeSel.innerHTML = "";
-  for (const [k, v] of Object.entries(STEP_TYPES)) {
-    const o = el("option", null, v.label); o.value = k; typeSel.appendChild(o);
+  const grouped = new Set(STEP_GROUPS.flatMap(([, keys]) => keys));
+  const leftovers = Object.keys(STEP_TYPES).filter((k) => !grouped.has(k));
+  for (const [name, keys] of [...STEP_GROUPS, ...(leftovers.length ? [["Other", leftovers]] : [])]) {
+    const g = el("optgroup"); g.label = name;
+    for (const k of keys) {
+      if (!STEP_TYPES[k]) continue;
+      const o = el("option", null, STEP_TYPES[k].label); o.value = k; g.appendChild(o);
+    }
+    typeSel.appendChild(g);
   }
   const existing = index != null ? state.current.screens[screenIndex].steps[index] : null;
   typeSel.value = existing ? existing.type : "tapText";
@@ -1197,11 +1579,72 @@ function openStepModal(screenIndex, index) {
   fillScreenOptions($("#stepExpectScreen"), existing && existing.expectScreen ? existing.expectScreen : "");
   modal.classList.remove("hidden");
 }
+const FIELD_LABELS = {
+  value: "What to look for", exact: "Match the whole text exactly", by: "Find it by",
+  pattern: "Expected pattern", max: "Give up after (tries)", wait: "Pause between tries (ms)",
+  whileId: "Only while this element is on screen", ms: "How long (ms)", timeout: "Give up after (ms)",
+  appId: "App package", key: "Key to press", name: "Label", duration: "Duration (ms)",
+  x: "X", y: "Y", x1: "From X", y1: "From Y", x2: "To X", y2: "To Y",
+};
+// "value" means something different in every step type, so it gets its own words.
+const VALUE_LABELS = {
+  tapText: "Text on the button", tapId: "Element id", tapDesc: "Button description",
+  inputText: "Text to type", enterNumber: "Number to type (digits or {{phone}})",
+  waitForText: "Text to wait for", waitForId: "Element id to wait for",
+  assertMatches: "Element to read", abCapture: "Test name", scrollTo: "What to scroll to",
+};
+const BY_LABELS = { text: "Visible text", id: "Element id", desc: "Content description" };
+const FIELD_HELP = {
+  exact: "Off: the text only has to appear somewhere in the element. On: it must match the whole text, character for character.",
+  by: "How to recognise the element: the text you can read on screen, its internal id, or its accessibility description.",
+  pattern: "A regular expression the text has to match. The example in the box matches three digits, a dash, then three digits.",
+  max: "Stop after this many tries, so a stuck screen can't loop forever.",
+  wait: "How long to pause between tries, in milliseconds (1000 = 1 second).",
+  whileId: "Optional safety catch: keep tapping only while this element is still on screen.",
+  ms: "How long to pause, in milliseconds (1000 = 1 second).",
+  timeout: "How long to keep looking before the step gives up and fails, in milliseconds.",
+  appId: "The Android package name. Leave it blank to use the app the flow is set to.",
+  key: "A hardware key on the terminal — Back usually closes the current screen.",
+  name: "A label for this screenshot so you can spot it in the run history.",
+  duration: "How long the swipe takes, in milliseconds. Longer means a slower drag.",
+  x: "Distance from the left edge of the screen, in pixels.",
+  y: "Distance from the top of the screen, in pixels.",
+  x1: "Where the finger starts — distance from the left edge, in pixels.",
+  y1: "Where the finger starts — distance from the top, in pixels.",
+  x2: "Where the finger ends — distance from the left edge, in pixels.",
+  y2: "Where the finger ends — distance from the top, in pixels.",
+  value: "What this step looks for on screen.",
+};
+// "value" does a different job in every step type, so it gets its own tooltip too.
+const VALUE_HELP = {
+  tapText: "The words printed on the button, exactly as they appear on the terminal.",
+  tapId: "The element's internal id — copy it from Inspect screen, e.g. btn_continue.",
+  tapDesc: "The element's accessibility description — copy it from Inspect screen.",
+  tapIfPresent: "What to tap if it happens to be there. If it isn't, the flow just carries on.",
+  tapWhilePresent: "What to tap over and over until it disappears — e.g. a Clip button on a list of coupons.",
+  assertMatches: "Which element's text to read. By default that's an element id; change \"Find it by\" to use visible text.",
+  scrollTo: "What to keep swiping up towards until it comes into view.",
+  inputText: "The text to type into the field that's focused. Write {{name}} to drop in a dynamic value.",
+  enterNumber: "The digits to press on the terminal's keypad. Write {{phone}} to take a number from a pool.",
+  waitForText: "The text to wait for before the flow carries on.",
+  waitForId: "The element id to wait for before the flow carries on.",
+  assertVisible: "What has to be on screen. If it isn't, the test fails here.",
+  assertNotVisible: "What must NOT be on screen. If it is there, the test fails here.",
+  abCapture: "The name of the A/B test this capture belongs to — captures with the same name are compared.",
+};
+function fieldHelp(type, k) {
+  return (k === "value" && VALUE_HELP[type]) || FIELD_HELP[k] || "";
+}
+function fieldLabel(type, k) {
+  return (k === "value" && VALUE_LABELS[type]) || FIELD_LABELS[k] || k;
+}
 function renderStepFields(type, values) {
   const box = $("#stepFields");
   box.innerHTML = "";
   for (const f of STEP_TYPES[type].fields) {
-    const label = el("label", null, f.k + (f.req ? " *" : ""));
+    const label = el("label", null, fieldLabel(type, f.k) + (f.req ? " *" : ""));
+    const help = fieldHelp(type, f.k);
+    if (help) label.title = help;
     box.appendChild(label);
     let input;
     if (f.t === "check") {
@@ -1209,12 +1652,13 @@ function renderStepFields(type, values) {
       input.style.width = "auto"; label.style.display = "inline-block"; label.style.marginRight = "8px";
     } else if (f.t === "select") {
       input = el("select");
-      for (const o of f.opts) { const op = el("option", null, o); op.value = o; input.appendChild(op); }
+      for (const o of f.opts) { const op = el("option", null, BY_LABELS[o] || o); op.value = o; input.appendChild(op); }
       input.value = values[f.k] ?? f.opts[0];
     } else {
       input = el("input"); input.type = f.t === "num" ? "number" : "text";
       input.value = values[f.k] ?? ""; if (f.ph) input.placeholder = f.ph;
     }
+    if (help) input.title = help;
     input.dataset.key = f.k; input.dataset.ftype = f.t;
     box.appendChild(input);
   }
@@ -1383,7 +1827,7 @@ function renderInspectList() {
     const row = el("div", "inspect-item");
     row.appendChild(el("span", "inspect-item-num", String(i + 1)));
     const main = el("div", "inspect-item-main");
-    main.appendChild(el("div", "inspect-item-sum", `${step.type} · ${stepSummary(step)}`));
+    main.appendChild(el("div", "inspect-item-sum", stepSentence(step)));
     const desc = el("input", "inspect-item-desc");
     desc.type = "text";
     desc.placeholder = "Describe this action (e.g. pressed button 1)";
@@ -1540,7 +1984,8 @@ function screenName(id) {
 }
 function screenSummary(s) {
   const parts = (s.match || []).map((m) => `${m.by}:"${m.value}"`);
-  return parts.join(" + ") || "(no elements)";
+  const sum = parts.join(" + ") || "(no elements)";
+  return s.version ? `NTR ${s.version} · ${sum}` : sum;
 }
 // Section names for the editor (registry ∪ any used by screens).
 function screenSections() {
@@ -1588,7 +2033,8 @@ async function openScreens() {
   renderScreenEditor(null);
   // Now that the view has a layout, re-clamp the columns: widths restored while it
   // was hidden could be wider than this window allows.
-  clampScreensColWidths();
+  resizers.sections?.();
+  resizers.screenEdit?.();
 }
 function renderSectionsList() {
   const ul = $("#sectionsList");
@@ -1814,6 +2260,20 @@ function renderScreenEditor(screen) {
   col.appendChild(actions);
   col.appendChild(el("div", "screen-capture-area"));
 
+  // Which NTR build the pictures below were taken on — the screens drift between
+  // releases, so a picture is only trustworthy next to its version.
+  const verField = el("div", "field");
+  const verLbl = el("label", null, "NTR version in these pictures");
+  verLbl.title = "The terminal build these reference pictures were captured on, e.g. 14.2.1. Leave blank if you don't know.";
+  verField.appendChild(verLbl);
+  const verInp = el("input");
+  verInp.value = screen.version || "";
+  verInp.placeholder = "e.g. 14.2.1";
+  verInp.title = verLbl.title;
+  verInp.oninput = () => { screen.version = verInp.value; };
+  verField.appendChild(verInp);
+  col.appendChild(verField);
+
   // Reference picture — one per language, switched with the dropdown.
   const picHead = el("div", "img-lang-row");
   picHead.appendChild(el("label", null, "Reference picture"));
@@ -1889,6 +2349,7 @@ async function saveScreen(screen) {
   if (!screen.name || !screen.name.trim()) { toast("Screen needs a name", true); return null; }
   const clean = { name: screen.name.trim(), match: (screen.match || []).filter((m) => m.value && m.value.trim()) };
   clean.section = (screen.section || "").trim();
+  clean.version = (screen.version || "").trim();
   if (!clean.section) { toast("Choose or create a section for this screen", true); return null; }
   try {
     const saved = screen.id
@@ -2006,6 +2467,10 @@ function runFlowItem(flow, depth) {
   };
   const label = el("label", null, `${flow.name} <span style="color:var(--muted)">(${flow.steps?.length || 0})</span>`);
   li.append(cb, label);
+  const meta = el("div", "run-flow-time", timingLabel(flow.id));
+  const dots = recentResults(flow.id);
+  if (dots) meta.appendChild(dots);
+  li.appendChild(meta);
   return li;
 }
 async function runSelected() {
@@ -2021,9 +2486,17 @@ async function runSelected() {
     // N times, grouped by iteration. Indices must line up so run events target
     // the right card.
     const flows = state.flows.filter((f) => flowIds.includes(f.id));
+    const total = flows.length * repeat;
     let idx = 0;
     for (let it = 0; it < repeat; it++) {
-      for (const f of flows) { out.appendChild(itemCard(f, idx, repeat > 1 ? it + 1 : null)); idx++; }
+      for (const f of flows) { out.appendChild(itemCard(f, idx, repeat > 1 ? it + 1 : null, total)); idx++; }
+    }
+    // With several tests in one run, keep a running pass/fail tally pinned on top —
+    // the per-item badges are scattered down a long, mostly-collapsed log.
+    if (total > 1) {
+      const tally = el("div", "run-tally"); tally.id = "runTally";
+      out.insertBefore(tally, out.firstChild);
+      renderTally();
     }
     // A repeated batch gets a live status banner (run number + timings) pinned at
     // the top of the output.
@@ -2034,31 +2507,54 @@ async function runSelected() {
   } catch (e) { toast(e.message, true); }
 }
 function setRunActive(active) {
-  $("#runBtn").disabled = active;
+  // Both Run buttons (the pinned one and the one under the list) are the same action.
+  for (const b of document.querySelectorAll(".run-go")) b.disabled = active;
   // Stays visible either way — greyed out (rather than hidden) when there's
   // nothing to stop, so the control doesn't jump around in the layout.
   $("#stopBtn").disabled = !active;
-  if (active) startLiveMirror(); else { stopLiveMirror(); stopRepeatStatus(); }
+  if (active) startLiveMirror();
+  else {
+    stopRepeatStatus();
+    // The mirror keeps polling (it follows the device, not the run), but the mini
+    // half only ever updates when the engine reads a tree — so it is now older.
+    setLiveMiniHead("Mini LCD · last read of the run (may pre-date the frame above)");
+  }
 }
 
 // ---------- Live device mirror ----------
-// While a run is active, poll the live device screen and show it in the run
-// aside. Frames are loaded sequentially (each fetch waits for the previous image
+// Whenever a device is connected — run or no run — poll its screen and show it in
+// the run aside. Frames are loaded sequentially (each fetch waits for the previous image
 // to finish) so a slow screencap can never pile up requests behind the engine's
 // own adb traffic. A cache-busting counter (not Date.now — keeps it simple and
 // deterministic) forces the browser to re-fetch each frame.
 const MIRROR_INTERVAL_MS = 1200;
-const mirror = { on: false, timer: null, seq: 0 };
+const mirror = { on: false, timer: null, seq: 0, misses: 0, miniAt: 0, lastMini: null };
+// A tree dump is far heavier than a screencap, so the mini half refreshes slowly.
+const MINI_INTERVAL_MS = 4000;
+// No frame yet (or lost): show the placeholder with a reason instead of a broken image.
+function setLiveEmpty(msg) {
+  const box = $("#liveMirror"); if (box) box.classList.add("no-frame");
+  const el = $("#liveEmptyMsg"); if (el) el.textContent = msg;
+}
+// The mirror follows the selected device: on whenever one is connected, run or no run.
+function syncLiveMirror() {
+  if (state.activeSerial) startLiveMirror();
+  else if (mirror.on) stopLiveMirror();
+}
 function startLiveMirror() {
   const box = $("#liveMirror");
-  if (!box || !state.activeSerial) return;
+  if (!box || !state.activeSerial || mirror.on) return;
   box.classList.remove("hidden", "stale");
+  mirror.misses = 0;
+  mirror.miniAt = 0;
+  mirror.lastMini = null;
+  setLiveEmpty("Waiting for the device screen…");
   mirror.on = true;
   // The mini half can't be polled: a uiautomator dump alongside the run's own is the
   // one thing these terminals reliably fail on, so it arrives as `mini-frame` events
   // off the trees the engine already dumps. Until the first one, say so.
   setLiveMiniHead("Mini LCD · drawn from the last UI read");
-  drawLiveMini(null, "waiting for the first UI read of this run");
+  drawLiveMini(null, "waiting for the first UI read");
   pollLiveMirror();
 }
 
@@ -2071,6 +2567,14 @@ const setLiveMiniHead = (text) => {
 function drawLiveMini(mini, note) {
   const box = $("#liveMini");
   if (!box) return;
+  // A dump with no mini subtree is not an empty panel: uiautomator only returns the
+  // top window, so a dialog on the main screen hides a subtree that is still being
+  // shown. Keep the last frame we did read rather than wiping the panel.
+  if (!mini && mirror.lastMini) {
+    setLiveMiniHead(`Mini LCD · last read — ${note}`);
+    return;
+  }
+  mirror.lastMini = mini;
   const canvas = miniCanvas(mini, note);
   canvas.id = "liveMiniCanvas";
   const old = $("#liveMiniCanvas");
@@ -2080,13 +2584,10 @@ function drawLiveMini(mini, note) {
 function stopLiveMirror() {
   mirror.on = false;
   clearTimeout(mirror.timer);
-  // Leave the last frame on screen, just dimmed, so the final state stays visible.
+  // Only reached when the device goes away, so there is nothing live left to show.
   const box = $("#liveMirror");
   if (box) box.classList.add("stale");
-  // The two halves are not of the same moment once the run stops: the main image was
-  // polled until now, the panel only when the engine last read a tree (the session
-  // reset after the final step is not read at all). Say which is which.
-  setLiveMiniHead("Mini LCD · last read of the run (may pre-date the frame above)");
+  setLiveEmpty("No device connected");
 }
 function pollLiveMirror() {
   if (!mirror.on) return;
@@ -2095,14 +2596,40 @@ function pollLiveMirror() {
     if (!mirror.on) return;
     mirror.timer = setTimeout(pollLiveMirror, MIRROR_INTERVAL_MS);
   };
+  pollLiveMini();
   img.onload = () => {
     if (!mirror.on) return;
     const shown = $("#liveMirrorImg");
     if (shown) shown.src = img.src;
+    mirror.misses = 0;
+    $("#liveMirror")?.classList.remove("no-frame");
     again();
   };
-  img.onerror = again; // device busy/mid-transition — just try the next tick
+  img.onerror = () => {
+    // A miss or two is just the device mid-transition; a run of them means there is
+    // nothing to mirror, so drop the last frame and say so.
+    if (++mirror.misses >= 3) {
+      setLiveEmpty(state.activeSerial ? "No screen from the device" : "No device connected");
+    }
+    again();
+  };
   img.src = `/api/screen?serial=${encodeURIComponent(state.activeSerial)}&t=${++mirror.seq}`;
+}
+// Refresh the mini panel from a fresh tree while the UI is otherwise idle. During a
+// run the engine already emits `mini-frame` off the trees it dumps, so this stays out
+// of its way — the panel is live either way, just from a different source.
+async function pollLiveMini() {
+  if (!mirror.on || $("#runBtn").disabled) return;
+  const now = performance.now();
+  if (now - mirror.miniAt < MINI_INTERVAL_MS) return;
+  mirror.miniAt = now;
+  const serial = state.activeSerial;
+  try {
+    const { mini, miniNote } = await api("/api/mini?serial=" + encodeURIComponent(serial));
+    if (!mirror.on || state.activeSerial !== serial || $("#runBtn").disabled) return;
+    setLiveMiniHead("Mini LCD · live, drawn from the view tree");
+    drawLiveMini(mini, miniNote);
+  } catch { /* the dump lost a race with something else — the next tick retries */ }
 }
 async function stopRun() {
   if (!state.currentRunId) return;
@@ -2116,29 +2643,113 @@ function clearRunOutput() {
   if ($("#runBtn").disabled) return toast("Can't clear while a run is in progress", true);
   state.currentRunId = null;
   $("#runOutput").innerHTML = '<div class="empty-state">Pick one or more flows and press Run.</div>';
-  const mirrorBox = $("#liveMirror");
-  if (mirrorBox) mirrorBox.classList.add("hidden");
-  const mirrorImg = $("#liveMirrorImg");
-  if (mirrorImg) mirrorImg.removeAttribute("src"); // drop the last frame so it's gone on next show
   const mirrorMini = $("#liveMiniCanvas");
-  if (mirrorMini) mirrorMini.remove(); // same for the mini half
+  if (mirrorMini) mirrorMini.remove(); // the mini half is run output; the live screen is not
+  mirror.lastMini = null;
   updateJumpLatestBtn();
 }
-function itemCard(flow, index, iteration) {
-  const card = el("div", "item-card"); card.id = "item-" + index;
+function itemCard(flow, index, iteration, total) {
+  // Several flows in one run: every card starts collapsed, including the one
+  // running now. The header opens only that card. The n/total number stays on
+  // the header so "which test is this?" is answerable without opening it —
+  // the same n/total the run summary and the e-mail use.
+  const multi = total > 1;
+  const card = el("div", "item-card" + (multi ? " collapsed" : "")); card.id = "item-" + index;
   const head = el("div", "item-card-head");
+  head.title = "Show or hide this flow's log";
+  head.appendChild(el("span", "caret", "▾"));
+  head.onclick = () => card.classList.toggle("collapsed");
+  if (multi) head.appendChild(el("span", "item-num", `${index + 1}/${total}`));
   head.appendChild(el("span", "name", iteration ? `${flow.name} #${iteration}` : flow.name));
   const badge = el("span", "badge pending", "pending"); badge.id = "badge-" + index;
   head.appendChild(badge);
   card.appendChild(head);
+  // Progress against this flow's average run time. The bar is only meaningful once
+  // there is an average to compare with; without one we just count elapsed time up.
+  const t = state.timings[flow.id];
+  const dur = el("div", "item-dur");
+  dur.id = "dur-" + index;
+  dur.dataset.avg = t && t.avgMs ? String(t.avgMs) : "";
+  dur.innerHTML =
+    '<div class="rs-track"><div class="rs-fill"></div></div>' +
+    '<div class="item-dur-text"></div>';
+  card.appendChild(dur);
   card.appendChild(el("div", "step-log", "")).id = "log-" + index;
   const shots = el("div", "shots"); shots.id = "shots-" + index;
   card.appendChild(shots);
   return card;
 }
+// The per-flow duration bar. One shared ticker drives whichever item is running:
+// width is elapsed against that flow's average, so a run tracking its usual pace
+// sits near the middle when it is halfway through.
+const itemTimer = { index: null, startTs: 0, handle: null };
+
+function startItemTimer(index) {
+  stopItemTimer();
+  Object.assign(itemTimer, { index, startTs: Date.now(), handle: setInterval(renderItemTimer, 250) });
+  renderItemTimer();
+}
+function stopItemTimer() {
+  if (itemTimer.handle) clearInterval(itemTimer.handle);
+  itemTimer.handle = null;
+}
+function renderItemTimer() {
+  const box = $("#dur-" + itemTimer.index);
+  if (!box) return stopItemTimer();
+  const elapsed = Date.now() - itemTimer.startTs;
+  const avg = Number(box.dataset.avg) || 0;
+  paintItemDur(box, elapsed, avg, avg && elapsed > avg ? "over" : "");
+}
+// Shared by the live ticker and the final figure on item-end.
+function paintItemDur(box, ms, avg, tone) {
+  const fill = box.querySelector(".rs-fill");
+  const text = box.querySelector(".item-dur-text");
+  if (fill) fill.style.width = (avg ? Math.min(100, (ms / avg) * 100) : 0) + "%";
+  box.className = "item-dur " + (tone || "");
+  if (!text) return;
+  const parts = [fmtDuration(ms)];
+  if (avg) {
+    parts.push("of avg " + fmtDuration(avg));
+    const delta = ms - avg;
+    parts.push((delta >= 0 ? "+" : "−") + fmtDuration(Math.abs(delta)));
+  } else {
+    parts.push("no average yet");
+  }
+  text.textContent = parts.join(" · ");
+}
+
 function setBadge(index, status) {
   const b = $("#badge-" + index);
   if (b) { b.className = "badge " + status; b.textContent = status; }
+}
+// A finished failure is opened once, so its error line is not buried under a
+// collapsed card. Nothing else is opened or closed: a card the user expanded
+// stays expanded, and the one that is running stays collapsed until they open it.
+function revealFailedItem(index) {
+  const card = $("#item-" + index);
+  if (!card) return;
+  const failed = card.querySelector(".badge.failed, .badge.error");
+  if (failed) card.classList.remove("collapsed");
+}
+// Live pass/fail count, read straight off the badges so there is no second tally
+// to keep in sync.
+function renderTally() {
+  const box = $("#runTally");
+  if (!box) return;
+  const badges = [...document.querySelectorAll("#runOutput .item-card .badge")];
+  const n = (...st) => badges.filter((b) => st.some((s) => b.classList.contains(s))).length;
+  const passed = n("passed"), failed = n("failed", "error"), skipped = n("skipped");
+  paintTally(box, passed, failed, skipped, badges.length);
+}
+// Shared by the live bar and the run-summary card, so the finished run reads with
+// the same counts in the same words as it did while running.
+function paintTally(box, passed, failed, skipped, total) {
+  const bits = [`✓ ${passed} passed`, `✗ ${failed} failed`];
+  if (skipped) bits.push(`${skipped} skipped`);
+  bits.push(`${passed + failed + skipped} of ${total} done`);
+  box.textContent = bits.join("  ·  ");
+  box.className = "run-tally" + (failed ? " has-fail" : "");
+  return box;
 }
 function addLog(index, msg, cls) {
   const log = $("#log-" + index);
@@ -2286,8 +2897,8 @@ function handleRunEvent(m) {
   const d = m.data || {};
   const idx = d.itemIndex;
   switch (m.event) {
-    case "item-start": repeatOnItemStart(d.index); setBadge(d.index, "running"); break;
-    case "step-start": addLog(idx, `▶ ${d.index + 1}. ${d.step.type} ${stepSummary(d.step)}`, "step"); break;
+    case "item-start": repeatOnItemStart(d.index); setBadge(d.index, "running"); startItemTimer(d.index); break;
+    case "step-start": addLog(idx, `▶ ${d.index + 1}. ${stepSentence(d.step)}`, "step"); break;
     case "log": addLog(idx, `   ${d.message}`); break;
     // The mini panel's current content, off the tree the engine just read.
     case "mini-frame": drawLiveMini(d.mini, d.miniNote); break;
@@ -2309,22 +2920,40 @@ function handleRunEvent(m) {
       if (shots) { shots.appendChild(shotPair(d)); scrollRunToBottom(); }
       break;
     }
-    case "item-end":
+    case "item-end": {
       setBadge(d.index, d.status);
+      revealFailedItem(d.index);
+      // Freeze the bar on the real server-side duration rather than whatever the
+      // browser ticker happened to reach.
+      stopItemTimer();
+      const box = $("#dur-" + d.index);
+      if (box && d.durationMs != null) {
+        const avg = Number(box.dataset.avg) || 0;
+        paintItemDur(box, d.durationMs, avg, d.status === "passed" ? "done" : "");
+      } else if (box) {
+        box.classList.add("done");
+      }
       if (d.status === "skipped") addLog(d.index, "— skipped (run stopped)", "");
       else if (d.error) addLog(d.index, d.error, "fail");
       else if (d.status === "passed") addLog(d.index, "✓ passed", "pass");
       repeatOnItemEnd(d.index);
+      renderTally();
       break;
+    }
+    case "failure-report": {
+      const shots = $("#shots-" + d.index);
+      if (shots && d.failure) { shots.parentNode.insertBefore(failureBox(m.runId, d.failure), shots); revealFailedItem(d.index); }
+      break;
+    }
     case "run-stopping":
       $("#stopBtn").disabled = true;
       addLog(idx, "   Stop requested — finishing current step…");
       break;
-    case "log-errors":
-      renderLogErrors(d);
-      break;
     case "run-end":
       setRunActive(false);
+      stopItemTimer();
+      loadFlows(); // this run just added samples — refresh last/avg in the picker
+      renderRunSummary(state.currentRunId);
       toast("Run " + d.status);
       loadHistory();
       renderAbReportForRun(state.currentRunId);
@@ -2404,44 +3033,188 @@ function renderAbReport(run) {
   scrollRunToBottom();
 }
 
-// ---------- Log errors ----------
-// Errors pulled from logcat during the run, grouped by error with a count of how
-// many times each occurred.
-function renderLogErrors(d) {
-  const groups = (d && d.groups) || [];
-  const out = $("#runOutput");
-  const card = el("div", "log-report");
+// ---------- Run summary ----------
+// Rendered when a run finishes: per-flow pass/fail and duration plus the run’s
+// totals. Earns its place when a run holds several flows (or a repeat), where the
+// per-item badges are scattered down a long log.
+async function renderRunSummary(runId) {
+  let run;
+  try { run = await api("/api/runs/" + encodeURIComponent(runId)); } catch { return; }
+  const items = run.items || [];
+  if (!items.length) return;
+  const count = (st) => items.filter((i) => i.status === st).length;
+  const passed = count("passed"), failed = count("failed") + count("error"), skipped = count("skipped");
+  const total = run.startedAt && run.finishedAt ? new Date(run.finishedAt) - new Date(run.startedAt) : null;
 
-  const head = el("div", "log-report-head");
-  head.appendChild(el("h3", null, "Log errors"));
-  head.appendChild(el("span", "log-report-sub",
-    groups.length ? `${d.total} line(s) · ${d.unique} distinct` : "none"));
-  card.appendChild(head);
-
-  if (!groups.length) {
-    card.appendChild(el("div", "log-empty", "No error-level logs captured during this run ✓"));
-  } else {
-    for (const g of groups) {
-      const row = el("div", "log-row");
-      row.appendChild(el("span", "log-count", `${g.count}×`));
-      row.appendChild(el("span", "badge " + (g.level === "F" ? "failed" : "stopped"),
-        g.level === "F" ? "fatal" : "error"));
-      row.appendChild(el("span", "log-tag", g.tag || "(no tag)"));
-      const msg = el("div", "log-msg"); msg.textContent = g.message; // untrusted — no innerHTML
-      row.appendChild(msg);
-      card.appendChild(row);
-    }
+  const card = el("div", "run-report");
+  const head = el("div", "run-report-head");
+  head.appendChild(el("h3", null, "Run summary"));
+  // Counts live in the tally line below; the head carries the wall-clock total.
+  if (total != null) head.appendChild(el("span", "run-report-sub", "total " + fmtDuration(total)));
+  // Re-run just what broke. Flow ids ride on the button so the cloned copy in the
+  // summary modal works too (cloneNode drops listeners — see the delegated handler).
+  const failedIds = [...new Set(items.filter((i) => i.status === "failed" || i.status === "error").map((i) => i.flowId).filter(Boolean))];
+  if (failedIds.length) {
+    const again = el("button", "btn small primary rerun-failed", `⟳ Rerun ${failedIds.length} failed`);
+    again.dataset.flows = failedIds.join(",");
+    again.style.marginLeft = "auto";
+    head.appendChild(again);
   }
-  out.appendChild(card);
+  card.appendChild(head);
+  // End-of-run question: re-run only what failed? Same delegated .rerun-failed
+  // handler as the head button; «לא» just dismisses (see .rerun-dismiss below).
+  if (failedIds.length) {
+    const ask = el("div", "rerun-ask");
+    ask.dir = "rtl";
+    ask.appendChild(el("span", "rerun-ask-q", `${failed} ${failed === 1 ? "טסט נכשל" : "טסטים נכשלו"}. להריץ שוב רק את אלה שנכשלו?`));
+    const yes = el("button", "btn small primary rerun-failed", "הרץ שוב את הנכשלים");
+    yes.dataset.flows = failedIds.join(",");
+    ask.appendChild(yes);
+    ask.appendChild(el("button", "btn small rerun-dismiss", "לא"));
+    card.appendChild(ask);
+  }
+  card.appendChild(paintTally(el("div"), passed, failed, skipped, items.length));
+
+  items.forEach((it, i) => {
+    const row = el("div", "run-report-row");
+    if (items.length > 1) row.appendChild(el("span", "item-num", `${i + 1}/${items.length}`));
+    row.appendChild(el("span", "badge " + it.status, it.status));
+    const name = el("span", "run-report-name");
+    name.textContent = it.name || it.flowId; // flow names are user text — no innerHTML
+    row.appendChild(name);
+    row.appendChild(el("span", "run-report-dur", it.durationMs != null ? fmtDuration(it.durationMs) : "—"));
+    card.appendChild(row);
+    if (it.error) {
+      const err = el("div", "run-report-err");
+      err.textContent = it.error;
+      card.appendChild(err);
+    }
+    if (it.failure) card.appendChild(failureBox(run.id, it.failure));
+  });
+  // Ahead of the A/B card, so the verdict is what you read first.
+  const out = $("#runOutput");
+  out.insertBefore(card, out.querySelector(".ab-report")); // null appends
   scrollRunToBottom();
+
+  // Same card, popped as a modal so the verdict finds you even when you have
+  // scrolled away or are on another tab. The inline copy stays behind, so the run
+  // output is still complete once this is dismissed.
+  const body = $("#summaryModalBody");
+  body.replaceChildren(card.cloneNode(true));
+  $("#summaryModal").classList.remove("hidden");
+}
+
+// A failed test's report (server/failure-report.js): failed step, expected vs
+// actual, and the screenshot taken at the moment of failure, with a link to the
+// test's artifacts. All user/device text goes in via textContent.
+function failureBox(runId, f) {
+  const box = el("div", "fail-box");
+  const rows = el("div", "fail-rows");
+  const add = (k, v, cls) => {
+    rows.appendChild(el("span", "fail-k", k));
+    const val = el("span", "fail-v " + (cls || ""));
+    val.textContent = v;
+    rows.appendChild(val);
+  };
+  add("Failed step", `${f.step != null ? "Step " + f.step : "Final check"}${f.screen ? " · on the \"" + f.screen + "\" screen" : ""}`);
+  add("Expected", f.expected, "exp");
+  add("Actual", f.actual, "act");
+  box.appendChild(rows);
+  if (f.screenshot) {
+    const url = `/runs/${encodeURIComponent(runId)}/${f.screenshot}`;
+    const img = el("img", "fail-thumb");
+    img.src = url; img.title = "Screen at the moment of failure — click to enlarge";
+    img.onclick = () => openLightbox(url);
+    box.appendChild(img);
+  }
+  if (f.artifactDir) {
+    const a = el("a", "fail-link", "report.txt");
+    a.href = `/runs/${encodeURIComponent(runId)}/${f.artifactDir}/report.txt`; a.target = "_blank";
+    box.appendChild(a);
+  }
+  if (f.video) {
+    const v = el("a", "fail-link", "failure.mp4 (video)");
+    v.href = `/runs/${encodeURIComponent(runId)}/${f.video}`; v.target = "_blank";
+    box.appendChild(v);
+    if (f.videoBytes != null && f.videoBytes <= 10 * 1024 * 1024) {
+      const p = document.createElement("video"); p.controls = true; p.preload = "metadata"; p.src = v.href;
+      p.style.cssText = "display:block;max-width:420px;margin-top:6px"; box.appendChild(p);
+    }
+  } else {
+    box.appendChild(el("span", "fail-link", "Video: " + (f.videoNote || "missing")));
+  }
+  return box;
 }
 
 // ---------- History ----------
 async function loadHistory() {
-  const list = await api("/api/runs");
+  state.history = await api("/api/runs");
+  renderHistory();
+}
+
+// Per test, across every kept run: how often it passed, how long it takes, and
+// its last few results. Answers "is this test reliable?", which the run-by-run
+// list cannot without reading every row.
+function renderHistoryByTest(list, wrap) {
+  const byFlow = new Map();
+  // list is newest first, so the first item seen per flow is its latest result.
+  for (const r of list) {
+    for (const it of r.items || []) {
+      const key = it.flowId || it.name;
+      if (!key) continue;
+      let g = byFlow.get(key);
+      if (!g) byFlow.set(key, (g = { name: it.name || key, flowId: it.flowId, total: 0, passed: 0, failed: 0, skipped: 0, durations: [], recent: [], lastAt: r.startedAt }));
+      g.total++;
+      if (it.status === "passed") g.passed++;
+      else if (it.status === "failed" || it.status === "error") g.failed++;
+      else if (it.status === "skipped") g.skipped++;
+      if (it.status === "passed" && it.durationMs > 0) g.durations.push(it.durationMs);
+      if (g.recent.length < 5) g.recent.push({ status: it.status, at: r.startedAt, durationMs: it.durationMs });
+    }
+  }
+  // Flakiest first: what needs attention is at the top.
+  const groups = [...byFlow.values()].sort((a, b) => b.failed - a.failed || a.name.localeCompare(b.name));
+  for (const g of groups) {
+    const row = el("div", "hist-row");
+    const last = g.recent[0];
+    row.appendChild(el("span", "badge " + (last ? last.status : "pending"), last ? last.status : "—"));
+
+    const main = el("div", "hist-main");
+    const top = el("div", "hist-top");
+    const name = el("span"); name.textContent = g.name; // flow names are user text
+    top.appendChild(name);
+    main.appendChild(top);
+
+    const rate = Math.round((g.passed / g.total) * 100);
+    const avg = g.durations.length ? Math.round(g.durations.reduce((a, b) => a + b, 0) / g.durations.length) : null;
+    const parts = [`${g.passed}/${g.total} passed (${rate}%)`];
+    if (g.failed) parts.push(`${g.failed} failed`);
+    if (g.skipped) parts.push(`${g.skipped} skipped`);
+    if (avg != null) parts.push("avg " + fmtDuration(avg));
+    if (g.lastAt) parts.push("last " + new Date(g.lastAt).toLocaleString());
+    main.appendChild(el("div", "hist-summary", parts.join(" · ")));
+
+    // Same squares as the Run picker, oldest on the left.
+    const dots = el("div", "run-flow-runs");
+    for (const r of [...g.recent].reverse()) {
+      const dot = el("span", "run-dot " + r.status);
+      dot.title = `${r.status}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}`;
+      dots.appendChild(dot);
+    }
+    main.appendChild(dots);
+    row.appendChild(main);
+    wrap.appendChild(row);
+  }
+}
+
+// Two views over the same fetched history: run by run, or rolled up per test.
+function renderHistory() {
+  const list = state.history || [];
   const wrap = $("#historyList");
   wrap.innerHTML = "";
+  $("#histByTest").textContent = state.historyByTest ? "Group by run" : "Group by test";
   if (!list.length) { wrap.appendChild(el("div", "empty-state", "No runs yet.")); return; }
+  if (state.historyByTest) return renderHistoryByTest(list, wrap);
   for (const r of list) {
     const row = el("div", "hist-row");
 
@@ -2464,8 +3237,7 @@ async function loadHistory() {
     if (s.durationMs != null) parts.push(fmtDuration(s.durationMs));
     if (r.deviceSerial) parts.push(nameForSerial(r.deviceSerial) || r.deviceSerial);
     if (s.abSamples) parts.push(`${s.abSamples} A/B sample${s.abSamples === 1 ? "" : "s"}`);
-    if (s.logErrorTotal) parts.push(`${s.logErrorTotal} log error${s.logErrorTotal === 1 ? "" : "s"} (${s.logErrorUnique} distinct)`);
-    if (parts.length) main.appendChild(el("div", "hist-summary", parts.join(" · ")));
+      if (parts.length) main.appendChild(el("div", "hist-summary", parts.join(" · ")));
 
     // A/B distribution per label: variant counts + percentage of runs.
     for (const t of s.ab || []) {
@@ -2728,6 +3500,17 @@ function updateLogsControls() {
 //   app     : raw logcat for the package in the App box, level/exclude filters applied
 //   full    : raw logcat for every process, unfiltered
 const LOG_MODE_KEY = "ntr.logsMode";
+// The raw-logcat knobs (package, level, filters, mini watch, buffer) live on a
+// second row that stays folded away until someone asks for it.
+const LOG_ADV_KEY = "ntr.logsAdvanced";
+function setLogsAdvanced(on) {
+  $("#logsAdv").classList.toggle("hidden", !on);
+  const btn = $("#logsAdvToggle");
+  btn.classList.toggle("on", on);
+  btn.setAttribute("aria-expanded", String(on));
+  btn.textContent = on ? "⚙ Less" : "⚙ More";
+  try { localStorage.setItem(LOG_ADV_KEY, on ? "1" : ""); } catch { /* private mode — defaults are fine */ }
+}
 const isRawMode = () => state.logs.mode !== "actions";
 
 // "Full log" means full: switching in drops the level and noise filters, and
@@ -3344,9 +4127,44 @@ function scanItems(s, from) {
   return items;
 }
 
+// Close a JSON document the log cut in half, so the half that survived is still
+// readable. Android caps a log payload at 4068 bytes and the device configuration
+// is ~13KB, so its body is ALWAYS a fragment — and until now the only salvage
+// path below handled arrays, which left every merchant/branch/lane setting
+// (objects) unreadable. Walks the text tracking string and escape state, cuts at
+// the last comma that sat on a container boundary, and closes what is still open.
+function repairJson(raw) {
+  const stack = [];
+  let inStr = false, esc = false, cut = -1, cutStack = null, deepCut = -1, deepStack = null;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (esc) { esc = false; continue; }
+    if (inStr) { if (c === BACKSLASH) esc = true; else if (c === DQUOTE) inStr = false; continue; }
+    if (c === DQUOTE) { inStr = true; continue; }
+    if (c === "{" || c === "[") stack.push(c === "{" ? "}" : "]");
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === "," && stack.length) {
+      // Prefer a cut between elements over one inside the element being written:
+      // stopping mid-element would render a reward or coupon with half its fields
+      // and no sign that the rest existed. Depth 2 is where both real shapes
+      // separate their elements - {"rewards":[item, item  and  {"merchant":{k, k.
+      // ponytail: depth<=2 heuristic; track per-depth boundaries if a payload
+      // ever nests its list deeper than one section.
+      if (stack.length <= 2) { cut = i; cutStack = stack.slice(); }
+      else if (cut < 0) { deepCut = i; deepStack = stack.slice(); }
+    }
+  }
+  if (cut < 0 && deepCut >= 0) { cut = deepCut; cutStack = deepStack; } // nothing shallower survived
+  if (cut < 0 || !cutStack) return null;
+  try { return JSON.parse(raw.slice(0, cut) + cutStack.reverse().join("")); } catch { return null; }
+}
+const DQUOTE = String.fromCharCode(34), BACKSLASH = String.fromCharCode(92);
+
 function parseBody(raw) {
   if (!raw) return { value: null, partial: false };
   try { return { value: JSON.parse(raw), partial: false }; } catch { /* truncated */ }
+  const repaired = repairJson(raw);
+  if (repaired && typeof repaired === "object") return { value: repaired, partial: true };
   const out = {};
   const re = /"([A-Za-z_][A-Za-z0-9_]*)"\s*:\s*\[/g;
   let m;
@@ -3503,18 +4321,29 @@ function kvGrid(obj, keys) {
 // Catalog entries vary in shape per endpoint; pick the human-meaningful fields.
 function itemRow(it) {
   const row = el("div", "sess-item");
-  const name = it.title || it.name || it.tag_name || it.benefit_type || it.description || `#${it.id ?? ""}`;
+  const NAME_KEYS = ["title", "name", "tag_name", "benefit_type", "description"];
+  const nameKey = NAME_KEYS.find((k) => it[k]);
+  const name = nameKey ? it[nameKey] : `#${it.id ?? ""}`;
   const n = el("div", "n");
   n.textContent = name;
   row.appendChild(n);
+  // The curated keys lead because they are what anyone scans for; everything else
+  // follows rather than being dropped, so a row is the whole item and not a
+  // summary that quietly omits the field you came to check.
+  const LEAD = ["subtitle", "tag_description", "expiration_date_time", "expiration_date", "balance",
+                "amount", "points", "cost", "offer_type", "type", "activated", "id", "offerId"];
+  const shown = new Set([...LEAD, nameKey]); // the heading already shows that one
   const bits = [];
-  for (const k of ["subtitle", "tag_description", "expiration_date_time", "expiration_date", "balance",
-                   "amount", "points", "cost", "offer_type", "type", "activated", "id", "offerId"]) {
-    if (it[k] !== undefined && it[k] !== null && it[k] !== "") bits.push(`${k}: ${it[k]}`);
-  }
+  const push = (k) => {
+    const v = it[k];
+    if (v === undefined || v === null || v === "") return;
+    bits.push(`${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`);
+  };
+  for (const k of LEAD) push(k);
+  for (const k of Object.keys(it)) if (!shown.has(k)) push(k);
   if (bits.length) {
     const s = el("div", "s");
-    s.textContent = bits.slice(0, 4).join(" · ");
+    s.textContent = bits.join(" · ");
     row.appendChild(s);
   }
   return row;
@@ -3557,7 +4386,7 @@ function nestedInto(host, obj) {
     d.appendChild(s);
     if (!n) d.appendChild(el("div", "s", "empty"));
     else if (Array.isArray(v)) {
-      for (const it of v.slice(0, 40)) {
+      for (const it of v) {
         if (it && typeof it === "object") d.appendChild(itemRow(it));
         else d.appendChild(el("div", "s", String(it)));
       }
@@ -3575,11 +4404,25 @@ function objCard(title, ex, obj) {
   }, refreshBtn(ex));
 }
 
+// Terminal builds from 0.15 print their auth headers as blocks (unicode U+2588)
+// instead of the token, so a logged request can no longer be replayed. Everything
+// that re-fetches a payload has to check for a real credential rather than just a
+// present header, or it builds a request fetch() rejects outright.
+const MASKED = "█";
+const credOf = (e) => {
+  const v = e && e.reqHeaders && e.reqHeaders["X-Authorization-AppCard"];
+  return v && !v.includes(MASKED) ? v : null;
+};
+// Worth replaying: an authenticated call to the API, whether or not the log kept
+// the token — the server substitutes the credentials from Settings when it did not.
+const replayableOf = (e) =>
+  e && e.reqHeaders && e.reqHeaders["X-Authorization-AppCard"] && /^https:\/\/[^/]+\/baseapi\//.test(e.url || "");
+
 function listCard(title, ex, arr) {
   if (!ex || !Array.isArray(arr)) return null;
   return sessCard(title, arr.length + (ex.partial ? "+" : ""), (body) => {
     if (!arr.length) body.appendChild(el("div", "s", "none"));
-    for (const it of arr.slice(0, 60)) body.appendChild(itemRow(it));
+    for (const it of arr) body.appendChild(itemRow(it)); // no cap: the badge counts these, so the body must show them all
     const note = truncNote(ex);
     if (note) body.appendChild(note);
   }, refreshBtn(ex));
@@ -3592,9 +4435,8 @@ function ensureDeviceConfig() {
   const S = state.session;
   if (S.cfgRequested) return;
   if (S.exchanges.some((e) => e.path.includes("/terminal/configurations"))) return;
-  const src = S.exchanges.find(
-    (e) => e.reqHeaders && e.reqHeaders["X-Authorization-AppCard"] && /^https:\/\/[^/]+\/baseapi\//.test(e.url || ""));
-  if (!src) return; // no credentials observed yet
+  const src = S.exchanges.find(replayableOf);
+  if (!src) return; // no authenticated call seen yet, so no host to ask
   S.cfgRequested = true;
   const ex = {
     method: "GET",
@@ -3730,7 +4572,7 @@ function renderSessionInner() {
   // it's a read-only GET, and a fragment here is worse than useless.
   if (cfg && cfg.partial && !cfg.fetched && !cfg.fetching && !cfg.autoFetched && cfg.method === "GET") {
     cfg.autoFetched = true; // guard: fetchFull re-renders, which re-enters here
-    setTimeout(() => fetchFull(cfg), 0); // deferred — see ensureDeviceConfig
+    setTimeout(() => fetchFull(cfg, { quiet: true }), 0); // deferred — see ensureDeviceConfig
   }
   if (cfg) {
     host.appendChild(sessCard(
@@ -3807,15 +4649,20 @@ function renderSessionInner() {
 
 // Re-issue a truncated GET through the server using the credentials the terminal
 // itself logged, and replace the salvaged fragment with the complete payload.
-async function fetchFull(ex) {
-  if (ex.method !== "GET") { toast("Only GET requests are re-fetched", true); return; }
+async function fetchFull(ex, { quiet = false } = {}) {
+  if (ex.method !== "GET") { if (!quiet) toast("Only GET requests are re-fetched", true); return; }
+  // A masked credential would make fetch() throw "Cannot convert argument to a
+  // ByteString" before the request leaves the page, so drop it and let the server
+  // substitute the one from Settings (or explain that there isn't one).
+  const headers = Object.fromEntries(
+    Object.entries(ex.reqHeaders || {}).filter(([, v]) => !String(v).includes(MASKED)));
   ex.fetching = true;
   renderSession();
   try {
     const r = await api("/api/http-replay", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: ex.url, headers: ex.reqHeaders || {} }),
+      body: JSON.stringify({ url: ex.url, headers }),
     });
     let value = null;
     try { value = JSON.parse(r.body); } catch { /* leave null */ }
@@ -3826,10 +4673,10 @@ async function fetchFull(ex) {
     ex.received = r.bytes;
     ex.declared = r.bytes;
     ex.fetchedAt = new Date().toISOString(); // baseline timestamp for config diffs
-    toast(`Fetched full ${ex.path.split("/").pop()} (${r.bytes} bytes)`);
+    if (!quiet) toast(`Fetched full ${ex.path.split("/").pop()} (${r.bytes} bytes)`);
   } catch (e) {
     ex.fetchError = e.message;
-    toast("Fetch failed: " + e.message, true);
+    if (!quiet) toast("Fetch failed: " + e.message, true);
   } finally {
     ex.fetching = false;
     renderSession();
@@ -3927,8 +4774,7 @@ async function pickTestPhone() {
     const snap = await loadSnapshot(`user:${n}`);
     if (snap?.value) return n; // known customer with a baseline → a real comparison
   }
-  const src = state.session.exchanges.find(
-    (e) => e.reqHeaders?.["X-Authorization-AppCard"] && /^https:\/\/[^/]+\/baseapi\//.test(e.url || ""));
+  const src = state.session.exchanges.find(replayableOf);
   for (const n of candidates.slice(0, TEST_PHONE_TRIES)) {
     if (!src) break;
     try {
@@ -3978,8 +4824,7 @@ function waitForNewExchange(pathFrag, previous, timeout = 60000) {
 // The device configuration as the backend serves it right now. Built from any
 // captured credentials, so it works even if that call isn't in this session's log.
 async function fetchConfigNow() {
-  const src = state.session.exchanges.find(
-    (e) => e.reqHeaders?.["X-Authorization-AppCard"] && /^https:\/\/[^/]+\/baseapi\//.test(e.url || ""));
+  const src = state.session.exchanges.find(replayableOf);
   if (!src) throw new Error("no authenticated request captured yet");
   const r = await api("/api/http-replay", {
     method: "POST",
@@ -4095,17 +4940,17 @@ async function fetchAllTruncated() {
 
 // Pull the device's existing log buffer and run it through both the log view and
 // the session parser — so a login that happened before Start still shows up.
-async function loadBuffer() {
-  if (!state.activeSerial) { toast("No device selected", true); return; }
+async function loadBuffer({ quiet = false } = {}) {
+  if (!state.activeSerial) { if (!quiet) toast("No device selected", true); return; }
   const pkg = logModePkg();
-  const btn = $("#logsLoadBuffer");
+  const btn = quiet ? null : $("#logsLoadBuffer");
   if (btn) { btn.disabled = true; btn.textContent = "Loading…"; }
   try {
     const q = `/api/logcat/dump?serial=${encodeURIComponent(state.activeSerial)}` +
               (pkg ? `&pkg=${encodeURIComponent(pkg)}` : "");
     const r = await api(q);
     const lines = r.lines || [];
-    if (!lines.length) { toast("Device log buffer is empty"); return; }
+    if (!lines.length) { if (!quiet) toast("Device log buffer is empty"); return; }
     feedSession(lines);
     // No noteDeviceClock here: these lines are history, so they must be placed by
     // their own timestamps (shifted by the offset the live stream taught us),
@@ -4120,234 +4965,137 @@ async function loadBuffer() {
     // the list back in time order before it is drawn again.
     state.actions.items.sort((a, b) => a.ts - b.ts);
     renderLogsFull();
-    toast(`Loaded ${lines.length} buffered line(s)`);
+    if (!quiet) toast(`Loaded ${lines.length} buffered line(s)`);
   } catch (e) {
-    toast("Load buffer: " + e.message, true);
+    if (!quiet) toast("Load buffer: " + e.message, true);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "⭯ Load buffer"; }
   }
 }
 
-// ---- session panel resizing ----
-const SESSION_W_KEY = "ntr.sessionPanelWidth";
-const SESSION_W_DEFAULT = 460;
-const SESSION_W_MIN = 260;
-const LOGS_W_MIN = 320; // never let the log stream be squeezed away entirely
+// ---------- Live device configuration ----------
+// Connecting a terminal should be enough to see what it is running with. Until
+// now the Logs tab only filled once someone pressed Start and logged a customer
+// in, so a freshly connected device showed nothing at all.
+//
+// The credentials are the only thing we need off the device, and they are in its
+// log buffer — one dump gets them. After that the configuration comes straight
+// from the backend on a timer, which is what "live" means here: the terminal
+// itself only asks for /terminal/configurations at app start, so watching the
+// device would show one stale copy from whenever it last booted.
+const CONFIG_WATCH_MS = 60000;
+let configWatch = { serial: "", timer: null };
 
-function setSessionWidth(px) {
-  const panel = $("#sessionPanel");
-  const split = panel?.parentElement;
-  if (!panel || !split) return;
-  const barW = $("#logsResizer")?.offsetWidth || 0; // the splitter eats width too
-  const max = Math.max(SESSION_W_MIN, split.clientWidth - LOGS_W_MIN - barW);
-  const w = Math.round(Math.min(Math.max(px, SESSION_W_MIN), max));
-  panel.style.flex = `0 0 ${w}px`;
-  panel.style.width = `${w}px`;
-  try { localStorage.setItem(SESSION_W_KEY, String(w)); } catch { /* private mode */ }
+const sessionHasCreds = () => state.session.exchanges.some(replayableOf);
+
+async function watchDeviceConfig(serial) {
+  if (configWatch.serial === serial) return; // already watching this device
+  clearInterval(configWatch.timer);
+  configWatch = { serial, timer: null };
+  if (!serial) return;
+
+  const tick = async () => {
+    if (state.activeSerial !== configWatch.serial) return; // device changed under us
+    try {
+      // Dumping the whole buffer is the expensive half, so only do it until the
+      // credentials turn up; from then on this is one HTTPS call per tick.
+      if (!sessionHasCreds()) await loadBuffer({ quiet: true });
+      if (!sessionHasCreds()) return; // no authenticated traffic logged yet
+      const ex = sessFindAny("/terminal/configurations");
+      if (ex) await fetchFull(ex, { quiet: true });
+      else renderSession(); // ensureDeviceConfig() synthesizes the request from here
+    } catch { /* device busy or gone — the next tick retries */ }
+  };
+  tick();
+  configWatch.timer = setInterval(tick, CONFIG_WATCH_MS);
 }
 
-function setupSessionResizer() {
-  const bar = $("#logsResizer");
-  const panel = $("#sessionPanel");
-  if (!bar || !panel) return;
+// ---- column resizing ----
+// One draggable divider, five uses (logs session panel, run aside, flow list, and
+// both screens columns). Everything they differ in is config: which pane moves,
+// which edge its width is measured from, its own floor, how much room the rest of
+// the row must keep, and any other sized column sharing the row.
+// Returns a re-clamp function: a view that was display:none while a saved width
+// was restored has to be re-measured once it is actually laid out.
+function setupResizer({ bar, pane, key, def, min, keep, fromRight = false, siblings = [] }) {
+  const barEl = $(bar), paneEl = $(pane);
+  if (!barEl || !paneEl) return () => {};
+  const box = paneEl.parentElement;
+
+  const set = (px) => {
+    // Hidden view = nothing to measure against: apply the asked-for width as-is and
+    // don't store it, or restoring a saved width at startup would clamp it to the
+    // minimum and overwrite what was saved.
+    const laidOut = box.clientWidth > 0;
+    const taken = [...box.querySelectorAll(".logs-resizer")].reduce((n, b) => n + b.offsetWidth, 0)
+      + siblings.reduce((n, sel) => n + ($(sel)?.getBoundingClientRect().width || 0), 0);
+    const max = laidOut ? Math.max(min, box.clientWidth - taken - keep) : Infinity;
+    const w = Math.round(Math.min(Math.max(px, min), max));
+    paneEl.style.flex = `0 0 ${w}px`;
+    paneEl.style.width = `${w}px`;
+    if (!laidOut) return;
+    try { localStorage.setItem(key, String(w)); } catch { /* private mode */ }
+  };
+  // A pane that is currently hidden (its view, or the session panel's toggle)
+  // measures 0 — leave it alone rather than shrink it to the minimum and save that.
+  const clamp = () => { const w = paneEl.getBoundingClientRect().width; if (w) set(w); };
 
   let saved = 0;
-  try { saved = Number(localStorage.getItem(SESSION_W_KEY)); } catch { /* storage blocked */ }
-  if (saved) setSessionWidth(saved);
+  try { saved = Number(localStorage.getItem(key)); } catch { /* storage blocked */ }
+  if (saved) set(saved);
 
+  // The pane is anchored to one edge of the row, so that edge stays put while dragging.
   const onMove = (e) => {
-    // Width is measured from the right edge: the panel grows as you drag left.
-    setSessionWidth(panel.parentElement.getBoundingClientRect().right - e.clientX);
+    const r = paneEl.getBoundingClientRect();
+    set(fromRight ? r.right - e.clientX : e.clientX - r.left);
   };
   const onUp = () => {
-    bar.classList.remove("dragging");
+    barEl.classList.remove("dragging");
     document.body.classList.remove("col-resizing");
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
   };
-  bar.addEventListener("pointerdown", (e) => {
+  barEl.addEventListener("pointerdown", (e) => {
     e.preventDefault(); // don't start a text selection
-    bar.classList.add("dragging");
+    barEl.classList.add("dragging");
     document.body.classList.add("col-resizing");
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
   });
-  bar.addEventListener("dblclick", () => setSessionWidth(SESSION_W_DEFAULT));
+  barEl.addEventListener("dblclick", () => set(def));
+  // A narrower window can leave the pane wider than the max allows — re-clamp it.
+  window.addEventListener("resize", clamp);
+  return clamp;
 }
 
-// ---- run aside resizing ----
-// The live device view sits in the run aside, and a 280px column shows the terminal's
-// 800×1280 screen postage-stamp small. Dragging the divider widens the whole aside —
-// the mirror, the mini panel below it and the flow list all scale with it.
-const RUN_ASIDE_W_KEY = "ntr.runAsideWidth";
-const RUN_ASIDE_W_DEFAULT = 280;
-const RUN_ASIDE_W_MIN = 240;
-const RUN_OUTPUT_W_MIN = 320; // never let the step log be squeezed away entirely
-
-function setRunAsideWidth(px) {
-  const aside = $("#view-run .run-select");
-  const view = $("#view-run");
-  if (!aside || !view) return;
-  const barW = $("#runResizer")?.offsetWidth || 0; // the splitter eats width too
-  // Until its tab is opened the view is display:none, so there is nothing to measure
-  // against: apply the asked-for width as-is and don't store it, or restoring a saved
-  // width at startup would clamp it to the minimum and overwrite what was saved.
-  // switchView re-clamps once the view is actually laid out.
-  const laidOut = view.clientWidth > 0;
-  const max = laidOut ? Math.max(RUN_ASIDE_W_MIN, view.clientWidth - RUN_OUTPUT_W_MIN - barW) : Infinity;
-  const w = Math.round(Math.min(Math.max(px, RUN_ASIDE_W_MIN), max));
-  aside.style.flex = `0 0 ${w}px`;
-  aside.style.width = `${w}px`;
-  if (!laidOut) return;
-  try { localStorage.setItem(RUN_ASIDE_W_KEY, String(w)); } catch { /* private mode */ }
-}
-
-// Re-apply the current width so it is re-clamped against the space actually available.
-function clampRunAsideWidth() {
-  const aside = $("#view-run .run-select");
-  if (aside) setRunAsideWidth(aside.getBoundingClientRect().width);
-}
-
-function setupRunAsideResizer() {
-  const bar = $("#runResizer");
-  const aside = $("#view-run .run-select");
-  if (!bar || !aside) return;
-
-  let saved = 0;
-  try { saved = Number(localStorage.getItem(RUN_ASIDE_W_KEY)); } catch { /* storage blocked */ }
-  if (saved) setRunAsideWidth(saved);
-
-  // Width is measured from the left edge: the aside grows as you drag right.
-  const onMove = (e) => setRunAsideWidth(e.clientX - aside.getBoundingClientRect().left);
-  const onUp = () => {
-    bar.classList.remove("dragging");
-    document.body.classList.remove("col-resizing");
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-  };
-  bar.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); // don't start a text selection
-    bar.classList.add("dragging");
-    document.body.classList.add("col-resizing");
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+// Re-clamp hooks, keyed by view (see switchView / openScreens).
+const resizers = {};
+function setupResizers() {
+  // Logs: the session panel sits right of the log stream.
+  resizers.session = setupResizer({
+    bar: "#logsResizer", pane: "#sessionPanel", key: "ntr.sessionPanelWidth",
+    def: 460, min: 260, keep: 320, fromRight: true,
   });
-  bar.addEventListener("dblclick", () => setRunAsideWidth(RUN_ASIDE_W_DEFAULT));
-  // A narrower window can leave the aside wider than the max allows — re-clamp it.
-  window.addEventListener("resize", () => setRunAsideWidth(aside.getBoundingClientRect().width));
-}
-
-// ---- screens view column resizing ----
-// Sections (left) and the screen editor (right) are fixed-width columns; the
-// gallery in the middle is flex:1 and fills whatever space is left, so resizing
-// either side column implicitly resizes the middle pane too.
-const SECTIONS_W_KEY = "ntr.sectionsSideWidth";
-const SECTIONS_W_DEFAULT = 200;
-const SECTIONS_W_MIN = 160;
-const SCREEN_EDIT_W_KEY = "ntr.screenEditColWidth";
-const SCREEN_EDIT_W_DEFAULT = 380;
-const SCREEN_EDIT_W_MIN = 280;
-const SCREENS_MAIN_W_MIN = 320; // never let the gallery be squeezed away entirely
-
-function setSectionsSideWidth(px) {
-  const aside = $("#view-screens .sections-side");
-  const view = $("#view-screens");
-  if (!aside || !view) return;
-  const leftBarW = $("#sectionsResizer")?.offsetWidth || 0;
-  const rightBarW = $("#screenEditResizer")?.offsetWidth || 0;
-  const editW = $("#screenEditCol")?.getBoundingClientRect().width || 0;
-  // Until its tab is opened the view is display:none, so there is nothing to measure
-  // against: apply the asked-for width as-is and don't store it, or restoring a saved
-  // width at startup would clamp it to the minimum and overwrite what was saved.
-  // switchView re-clamps once the view is actually laid out.
-  const laidOut = view.clientWidth > 0;
-  const max = laidOut
-    ? Math.max(SECTIONS_W_MIN, view.clientWidth - editW - SCREENS_MAIN_W_MIN - leftBarW - rightBarW)
-    : Infinity;
-  const w = Math.round(Math.min(Math.max(px, SECTIONS_W_MIN), max));
-  aside.style.flex = `0 0 ${w}px`;
-  aside.style.width = `${w}px`;
-  if (!laidOut) return;
-  try { localStorage.setItem(SECTIONS_W_KEY, String(w)); } catch { /* private mode */ }
-}
-
-function setScreenEditColWidth(px) {
-  const col = $("#screenEditCol");
-  const view = $("#view-screens");
-  if (!col || !view) return;
-  const leftBarW = $("#sectionsResizer")?.offsetWidth || 0;
-  const rightBarW = $("#screenEditResizer")?.offsetWidth || 0;
-  const sideW = $("#view-screens .sections-side")?.getBoundingClientRect().width || 0;
-  const laidOut = view.clientWidth > 0;
-  const max = laidOut
-    ? Math.max(SCREEN_EDIT_W_MIN, view.clientWidth - sideW - SCREENS_MAIN_W_MIN - leftBarW - rightBarW)
-    : Infinity;
-  const w = Math.round(Math.min(Math.max(px, SCREEN_EDIT_W_MIN), max));
-  col.style.flex = `0 0 ${w}px`;
-  col.style.width = `${w}px`;
-  if (!laidOut) return;
-  try { localStorage.setItem(SCREEN_EDIT_W_KEY, String(w)); } catch { /* private mode */ }
-}
-
-// Re-apply the current widths so they are re-clamped against the space actually available.
-function clampScreensColWidths() {
-  const side = $("#view-screens .sections-side");
-  const col = $("#screenEditCol");
-  if (side) setSectionsSideWidth(side.getBoundingClientRect().width);
-  if (col) setScreenEditColWidth(col.getBoundingClientRect().width);
-}
-
-function setupScreensResizers() {
-  const leftBar = $("#sectionsResizer");
-  const side = $("#view-screens .sections-side");
-  if (leftBar && side) {
-    let saved = 0;
-    try { saved = Number(localStorage.getItem(SECTIONS_W_KEY)); } catch { /* storage blocked */ }
-    if (saved) setSectionsSideWidth(saved);
-    // Width is measured from the left edge: the column grows as you drag right.
-    const onMove = (e) => setSectionsSideWidth(e.clientX - side.getBoundingClientRect().left);
-    const onUp = () => {
-      leftBar.classList.remove("dragging");
-      document.body.classList.remove("col-resizing");
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    leftBar.addEventListener("pointerdown", (e) => {
-      e.preventDefault(); // don't start a text selection
-      leftBar.classList.add("dragging");
-      document.body.classList.add("col-resizing");
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    });
-    leftBar.addEventListener("dblclick", () => setSectionsSideWidth(SECTIONS_W_DEFAULT));
-  }
-
-  const rightBar = $("#screenEditResizer");
-  const col = $("#screenEditCol");
-  if (rightBar && col) {
-    let saved = 0;
-    try { saved = Number(localStorage.getItem(SCREEN_EDIT_W_KEY)); } catch { /* storage blocked */ }
-    if (saved) setScreenEditColWidth(saved);
-    // Width is measured from the right edge: the column grows as you drag left.
-    const onMove = (e) => setScreenEditColWidth(col.getBoundingClientRect().right - e.clientX);
-    const onUp = () => {
-      rightBar.classList.remove("dragging");
-      document.body.classList.remove("col-resizing");
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    rightBar.addEventListener("pointerdown", (e) => {
-      e.preventDefault(); // don't start a text selection
-      rightBar.classList.add("dragging");
-      document.body.classList.add("col-resizing");
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    });
-    rightBar.addEventListener("dblclick", () => setScreenEditColWidth(SCREEN_EDIT_W_DEFAULT));
-  }
-
-  // A narrower window can leave a column wider than the max allows — re-clamp them.
-  window.addEventListener("resize", clampScreensColWidths);
+  // Run: the live device view rides along with the aside, so widening it scales
+  // the mirror, the mini panel and the flow list together.
+  resizers.run = setupResizer({
+    bar: "#runResizer", pane: "#view-run .run-select", key: "ntr.runAsideWidth",
+    def: 280, min: 240, keep: 320,
+  });
+  resizers.flows = setupResizer({
+    bar: "#flowsResizer", pane: "#view-flows .flow-list", key: "ntr.flowListWidth",
+    def: 280, min: 200, keep: 420,
+  });
+  // Screens: sections (left) and the screen editor (right) are both sized, and the
+  // gallery between them takes the rest — each has to leave room for the other.
+  resizers.sections = setupResizer({
+    bar: "#sectionsResizer", pane: "#view-screens .sections-side", key: "ntr.sectionsSideWidth",
+    def: 200, min: 160, keep: 320, siblings: ["#screenEditCol"],
+  });
+  resizers.screenEdit = setupResizer({
+    bar: "#screenEditResizer", pane: "#screenEditCol", key: "ntr.screenEditColWidth",
+    def: 380, min: 280, keep: 320, fromRight: true, siblings: ["#view-screens .sections-side"],
+  });
 }
 
 function clearSession() {
@@ -4424,13 +5172,17 @@ function renderSettingsField(f) {
   if (f.restart) head.appendChild(el("span", "settings-badge restart", "restart required"));
   if (f.envLocked) head.appendChild(el("span", "settings-badge locked", `set via ${f.envName}`));
   wrap.appendChild(head);
-  const input = document.createElement("input");
-  input.type = f.secret ? "password" : f.type === "number" ? "number" : "text";
+  const input = document.createElement(f.choices ? "select" : "input");
+  if (f.choices) for (const c of f.choices) input.add(new Option(c, c));
+  else {
+    input.type = f.secret ? "password" : f.type === "number" ? "number" : "text";
+    input.placeholder = String(f.default ?? "");
+    input.autocomplete = "off";
+  }
   input.value = f.value ?? "";
-  input.placeholder = String(f.default ?? "");
   input.disabled = !!f.envLocked;
-  input.autocomplete = "off";
   input.oninput = () => { settingsDirty[f.key] = input.value; };
+  input.onchange = input.oninput;
   wrap.appendChild(input);
   if (f.help) wrap.appendChild(el("p", "hint", f.help));
   return wrap;
@@ -4508,15 +5260,37 @@ async function renderAttachedDevices() {
 }
 
 // ---------- Wiring ----------
+// The brand in the top bar doubles as a home button: back to Flows with nothing
+// selected, i.e. the welcome page.
+function goHome() {
+  state.current = null;
+  renderEditor();
+  renderFlowList();
+  switchView("flows"); // clears state.home, so set it after
+  state.home = true;
+  applyHome();
+}
+
+// On the landing page the welcome text gets the whole width — the flow list (and
+// its splitter) only appear once you actually go to Flows or open a flow.
+function applyHome() {
+  $("#view-flows").classList.toggle("home", state.home);
+  if (!state.current) renderEditor(); // welcome vs. "pick a flow" depends on state.home
+}
+
 function switchView(name) {
+  // Any deliberate navigation leaves the landing page behind.
+  state.home = false;
+  applyHome();
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
   // Now that the run view has a layout, re-clamp the aside: a width restored while it
   // was hidden could be wider than this window allows.
-  if (name === "run") { renderRunFlowList(); clampRunAsideWidth(); }
+  if (name === "flows") resizers.flows?.();
+  if (name === "run") { renderRunFlowList(); resizers.run?.(); }
   if (name === "history") loadHistory();
   if (name === "screens") openScreens();
-  if (name === "logs") openLogs();
+  if (name === "logs") { openLogs(); resizers.session?.(); }
   if (name === "settings") openSettings();
 }
 
@@ -4527,6 +5301,15 @@ function init() {
     updateDeviceMeta();
     if (state.logs.streaming) startLogs(); // re-point the live stream at the newly selected device
   };
+  $("#brandHome").onclick = goHome;
+  $("#flowCopyBtn").onclick = openCopyModal;
+  $("#copySave").onclick = saveCopy;
+  $("#dupSave").onclick = saveDuplicate;
+  $("#dupNote").addEventListener("input", () => {
+    if ($("#dupNote").value.trim()) $("#dupNoteErr").classList.add("hidden");
+  });
+  $("#flowRemoveBtn").onclick = removeSelected;
+  $("#flowSelectClear").onclick = () => { state.flowSelection.clear(); renderFlowList(); };
   $("#restartApp").onclick = restartApp;
   $("#newFlow").onclick = newFlow;
   $("#newFolder").onclick = () => openFolderModal(null);
@@ -4537,7 +5320,7 @@ function init() {
   $("#runSearch").oninput = (e) => { state.runFilter = e.target.value; renderRunFlowList(); };
   $("#poolSave").onclick = savePoolForm;
   $("#folderSave").onclick = saveFolder;
-  $("#runBtn").onclick = runSelected;
+  for (const b of document.querySelectorAll(".run-go")) b.onclick = runSelected;
   $("#stopBtn").onclick = stopRun;
   $("#clearRunBtn").onclick = clearRunOutput;
   $("#jumpLatestBtn").onclick = () => { const out = $("#runOutput"); if (out) out.scrollTop = out.scrollHeight; updateJumpLatestBtn(); };
@@ -4562,16 +5345,17 @@ function init() {
   document.querySelectorAll("#logsModes .mode-btn").forEach((b) =>
     (b.onclick = () => setLogMode(b.dataset.mode)));
 
+  try { if (localStorage.getItem(LOG_ADV_KEY)) setLogsAdvanced(true); } catch { /* default: folded */ }
+  $("#logsAdvToggle").onclick = () => setLogsAdvanced($("#logsAdv").classList.contains("hidden"));
   $("#logsToggle").onclick = toggleLogs;
   $("#logsClear").onclick = clearLogs;
   $("#logsPkgCurrent").onclick = useForegroundPackage;
   $("#sessionToggle").onclick = () => {
     const hidden = $("#sessionPanel").classList.toggle("hidden");
     $("#logsResizer").classList.toggle("hidden", hidden); // no splitter without a panel to size
+    if (!hidden) resizers.session?.();
   };
-  setupSessionResizer();
-  setupRunAsideResizer();
-  setupScreensResizers();
+  setupResizers();
   $("#sessionFetchAll").onclick = fetchAllTruncated;
   $("#deviceReloadConfig").onclick = reloadDeviceConfig;
   $("#logsLoadBuffer").onclick = loadBuffer;
@@ -4601,6 +5385,7 @@ function init() {
   $("#wirelessScan").onclick = wirelessScan;
   $("#settingsSave").onclick = saveSettings;
   $("#settingsRestartBtn").onclick = restartApp;
+  $("#histByTest").onclick = () => { state.historyByTest = !state.historyByTest; renderHistory(); };
   $("#refreshHistory").onclick = loadHistory;
   $("#exportHistory").onclick = exportHistory;
   $("#clearHistory").onclick = clearHistory;
@@ -4611,7 +5396,33 @@ function init() {
   $("#lightbox").onclick = closeLightbox;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#lightbox").classList.contains("hidden")) closeLightbox(); });
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = (e) => e.target.closest(".modal").classList.add("hidden")));
+  // "Rerun failed" exists in two places at once (the inline summary card and its
+  // clone in the modal), so it is handled here by delegation rather than wired per card.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".rerun-failed");
+    if (!b || b.disabled) return;
+    const ids = b.dataset.flows.split(",").filter(Boolean);
+    const missing = ids.filter((id) => !state.flows.some((f) => f.id === id));
+    if (missing.length === ids.length) return toast("Those flows no longer exist", true);
+    state.runFlowSelection = new Set(ids);
+    $("#runRepeat").value = 1; // one go at the failures, whatever the original repeat was
+    $("#summaryModal").classList.add("hidden");
+    switchView("run"); // re-renders the flow list, so the new selection shows ticked
+    runSelected();
+  });
 
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".rerun-dismiss");
+    if (!b) return;
+    document.querySelectorAll(".rerun-ask").forEach((x) => x.remove());
+  });
+
+  // Land on Flows with nothing selected: the welcome page. Nothing in the markup
+  // marks a view active, so without this the main pane starts blank.
+  renderEditor();
+  switchView("flows");
+  state.home = true; // switchView just cleared it — startup *is* the landing page
+  applyHome();
   connectWs();
   loadDeviceNames().then(loadDevices);
   loadScreens();

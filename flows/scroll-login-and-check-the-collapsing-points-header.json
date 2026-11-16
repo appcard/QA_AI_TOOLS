@@ -1,0 +1,388 @@
+{
+  "name": "(Scroll) Login and check the collapsing points header",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 8000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 8000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_featured_clip",
+          "wait": 2500
+        },
+        {
+          "type": "screenshot",
+          "name": "featured-clipped"
+        }
+      ]
+    },
+    {
+      "name": "Coupons Tab",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "Coupons",
+          "exact": true,
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+          "timeout": 10000
+        }
+      ]
+    },
+    {
+      "name": "Header Expanded At Top",
+      "steps": [
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_root"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_greeting"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_points_value"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Hi,"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/collapsed_header_root"
+        },
+        {
+          "type": "screenshot",
+          "name": "header-expanded"
+        }
+      ]
+    },
+    {
+      "name": "Scroll Down",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 900,
+          "x2": 400,
+          "y2": 350,
+          "duration": 500,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/collapsed_header_root",
+          "timeout": 8000
+        }
+      ]
+    },
+    {
+      "name": "Header Shrunk",
+      "steps": [
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/collapsed_header_points_value"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_root"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_greeting"
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Hi,"
+        },
+        {
+          "type": "screenshot",
+          "name": "header-shrunk"
+        }
+      ]
+    },
+    {
+      "name": "Scroll Back To Top",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 350,
+          "x2": 400,
+          "y2": 1050,
+          "duration": 500,
+          "wait": 1200
+        },
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 350,
+          "x2": 400,
+          "y2": 1050,
+          "duration": 500,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 8000
+        }
+      ]
+    },
+    {
+      "name": "Header Restored",
+      "steps": [
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_greeting"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_points_value"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Hi,"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/collapsed_header_root"
+        },
+        {
+          "type": "screenshot",
+          "name": "header-restored"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 8000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_featured_clip",
+      "wait": 2500,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "screenshot",
+      "name": "featured-clipped",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 15000,
+      "screen": "Coupons Tab"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "exact": true,
+      "wait": 1500,
+      "screen": "Coupons Tab"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "timeout": 10000,
+      "screen": "Coupons Tab"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_greeting",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_points_value",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Hi,",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/collapsed_header_root",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "screenshot",
+      "name": "header-expanded",
+      "screen": "Header Expanded At Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 900,
+      "x2": 400,
+      "y2": 350,
+      "duration": 500,
+      "wait": 2000,
+      "screen": "Scroll Down"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/collapsed_header_root",
+      "timeout": 8000,
+      "screen": "Scroll Down"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/collapsed_header_points_value",
+      "screen": "Header Shrunk"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "screen": "Header Shrunk"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_greeting",
+      "screen": "Header Shrunk"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Hi,",
+      "screen": "Header Shrunk"
+    },
+    {
+      "type": "screenshot",
+      "name": "header-shrunk",
+      "screen": "Header Shrunk"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 350,
+      "x2": 400,
+      "y2": 1050,
+      "duration": 500,
+      "wait": 1200,
+      "screen": "Scroll Back To Top"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 350,
+      "x2": 400,
+      "y2": 1050,
+      "duration": 500,
+      "wait": 2000,
+      "screen": "Scroll Back To Top"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 8000,
+      "screen": "Scroll Back To Top"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_greeting",
+      "screen": "Header Restored"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_points_value",
+      "screen": "Header Restored"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Hi,",
+      "screen": "Header Restored"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/collapsed_header_root",
+      "screen": "Header Restored"
+    },
+    {
+      "type": "screenshot",
+      "name": "header-restored",
+      "screen": "Header Restored"
+    }
+  ],
+  "id": "scroll-login-and-check-the-collapsing-points-header",
+  "createdAt": "2026-09-10T10:57:42.460Z",
+  "updatedAt": "2026-09-10T10:57:42.460Z"
+}

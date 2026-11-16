@@ -115,6 +115,41 @@ export async function moveFlow(id, folderId) {
   return saveFlow(flow);
 }
 
+// Copy a flow into a folder (folderId = null for the top level). The copy is a
+// fresh flow with its own id, so editing it never touches the original — that's
+// the point: a Regression folder holds its own snapshot of a test.
+export async function copyFlow(id, { folderId, name } = {}) {
+  id = assertSafeId(id, "flow id");
+  if (folderId != null) folderId = assertSafeId(folderId, "folder id");
+  const src = await getFlow(id);
+  if (!src) throw new Error("flow not found");
+  const target = folderId ?? null;
+  if (target != null) {
+    const folders = await readFolders();
+    if (!folders.some((f) => f.id === target)) throw new Error("target folder not found");
+  }
+  // Keeping the name is what you want when copying into another folder (a
+  // Regression folder holding "Full Enrollment Process (ES)"); saveFlow gives the
+  // copy its own id, so nothing collides.
+  const copyName = String(name || "").trim() || src.name;
+
+  // Copying the same test into a folder twice only makes duplicates: saveFlow would
+  // mint a second id and you would end up with two identically named entries (that
+  // is where the "-2" ids came from). A flow of this name already sitting in the
+  // target is reported as skipped instead — renaming the copy still goes through.
+  const existing = (await listFlows()).find(
+    (f) => (f.folderId ?? null) === target && sameName(f.name, copyName)
+  );
+  if (existing) return { skipped: true, name: copyName, folderId: target, existingId: existing.id };
+
+  const { id: _id, createdAt, updatedAt, ...rest } = src;
+  return saveFlow({ ...rest, name: copyName, folderId: target });
+}
+
+// Flow names are user text, so compare them the way a person reads them.
+const sameName = (a, b) =>
+  String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
 // ---------- Folders ----------
 // Folders are stored as a flat array in _folders.json; nesting is expressed via parentId.
 async function readFolders() {

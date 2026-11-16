@@ -65,6 +65,9 @@ async function saveScreenUnlocked(input) {
   const name = String((input || {}).name || "").trim() || "New screen";
   const section = String((input || {}).section || "").trim();
   const match = cleanMatch((input || {}).match);
+  // Which terminal build the reference pictures came from — free text, the
+  // testers type what the About screen shows.
+  const version = String((input || {}).version || "").trim();
   const { ok, errors } = validateScreen({ ...(input || {}), name, section, match });
   if (!ok) {
     const err = new Error("Invalid screen: " + errors.slice(0, 8).join("; "));
@@ -80,6 +83,7 @@ async function saveScreenUnlocked(input) {
       existing.name = name;
       existing.section = section;
       existing.match = match;
+      existing.version = version;
       existing.updatedAt = now;
       await writeAll(list);
       if (section) await addSectionUnlocked(section); // keep the registry in sync on edits too
@@ -92,7 +96,7 @@ async function saveScreenUnlocked(input) {
   let id = base;
   let n = 1;
   while (ids.has(id)) id = `${base}-${++n}`;
-  const screen = { id, name, section, match, createdAt: now, updatedAt: now };
+  const screen = { id, name, section, match, version, createdAt: now, updatedAt: now };
   list.push(screen);
   await writeAll(list);
   if (section) await addSectionUnlocked(section); // keep the section registry in sync
@@ -193,7 +197,7 @@ export async function deleteScreen(id) { return withLock(() => deleteScreenUnloc
 const LANGS = ["en", "es"];
 
 // Store a per-language reference screenshot (PNG bytes) for a screen.
-async function saveImageUnlocked(id, buffer, lang = "en") {
+async function saveImageUnlocked(id, buffer, lang = "en", version = "") {
   id = assertSafeId(id, "screen id");
   const lg = LANGS.includes(lang) ? lang : "en";
   const list = await readAll();
@@ -204,8 +208,11 @@ async function saveImageUnlocked(id, buffer, lang = "en") {
   await fs.writeFile(path.join(IMAGES_DIR, file), buffer);
   screen.images = screen.images || {};
   screen.images[lg] = `/screen-shots/${file}`;
+  // The picture is now from whatever build the device is running, so the version
+  // follows it. A failed read (empty) leaves whatever was typed by hand.
+  if (String(version || "").trim()) screen.version = String(version).trim();
   screen.updatedAt = new Date().toISOString();
   await writeAll(list);
   return screen;
 }
-export async function saveImage(id, buffer, lang = "en") { return withLock(() => saveImageUnlocked(id, buffer, lang)); }
+export async function saveImage(id, buffer, lang = "en", version = "") { return withLock(() => saveImageUnlocked(id, buffer, lang, version)); }

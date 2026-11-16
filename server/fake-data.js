@@ -36,7 +36,13 @@ const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-export function randomMonth() { return pick(MONTHS); }
+// Spanish month names, as the terminal's month spinner shows them once the
+// keypad's "Esp" button has switched the app to Spanish.
+const MONTHS_ES = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+export function randomMonth({ lang } = {}) { return pick(lang === "es" ? MONTHS_ES : MONTHS); }
 
 // A random day-of-month as a plain string ("1".."31"). Defaults to 1–9: the day
 // spinner is a scrollable dropdown and only the first ~10 items are on screen /
@@ -59,7 +65,7 @@ export function generate(v) {
     case "lastName":
       return randomLastName();
     case "month":
-      return randomMonth();
+      return randomMonth(v);
     case "day":
       return randomDay(v);
     default:

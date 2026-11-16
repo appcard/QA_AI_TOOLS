@@ -1,0 +1,183 @@
+{
+  "name": "Login and view expiring points",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000
+    },
+    {
+      "name": "Expiring Points",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_view_expiring",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/expanded_header_view_expiring"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_points_expiration_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Expiring Points"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/rv_expiration_list"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_points"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_exp_date"
+        },
+        {
+          "type": "screenshot",
+          "name": "expiring-points-modal"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/btn_close",
+          "wait": 1500
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_points_expiration_overlay"
+        }
+      ]
+    }
+  ],
+  "id": "login-and-view-expiring-points",
+  "createdAt": "2026-09-09T12:45:00.000Z",
+  "updatedAt": "2026-09-09T12:45:00.000Z",
+  "folderId": "login-flows",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_view_expiring",
+      "timeout": 20000,
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/expanded_header_view_expiring",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_points_expiration_overlay",
+      "timeout": 15000,
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Expiring Points",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/rv_expiration_list",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_points",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_exp_date",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "screenshot",
+      "name": "expiring-points-modal",
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/btn_close",
+      "wait": 1500,
+      "screen": "Expiring Points"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_points_expiration_overlay",
+      "screen": "Expiring Points"
+    }
+  ],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001",
+      "secret": false
+    }
+  ]
+}

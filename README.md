@@ -192,8 +192,20 @@ Caveats:
 
 ## macOS
 
-The app itself is cross-platform (adb via PATH, Playwright for web flows) — only the
-launcher is Windows-specific. Copy the single file **`install-ntr-macos.command`** to
+The app runs natively on macOS. From a checkout, double-click **`start.command`** (the
+macOS counterpart of `start.bat`) or run `./start.command`; it installs dependencies on
+first run and opens the browser. `PORT=5000 ./start.command` changes the port.
+
+- Chrome is found in `/Applications` (or `~/Applications`); override with `WEB_CHROME_PATH`.
+- The automation Chrome profile defaults to
+  `~/Library/Application Support/Google/Chrome-DebugProfile`.
+  `tools/start-chrome-debug.command` starts Chrome on it with remote debugging on.
+- ffmpeg (failure videos) is picked up from Homebrew or PATH: `brew install ffmpeg`.
+- adb: `brew install --cask android-platform-tools`.
+- `node_modules` is platform-specific — after copying the folder from Windows, delete it
+  and run `npm install`.
+
+To set up a Mac without a checkout, copy the single file **`install-ntr-macos.command`** to
 the Mac (it has the whole app embedded) and run:
 
 ```sh
@@ -247,22 +259,20 @@ Every step accepts an optional `wait` (ms) applied after it runs.
 ### Session reset (between runs)
 
 After a flow ends, the run puts the terminal back on the keypad so the next one starts from a known
-screen. It does that by **force-stopping the app and relaunching it**, which keeps the app's storage
-and cache — no wipe between tests, so the next run starts in seconds rather than waiting out a cold
-start. The reset then waits for the JBrain link and logs where it landed; the run's start logs it
-too, so a terminal found disconnected isn't mistaken for something a test did. Nothing happens at
-all when the terminal is already idle on the keypad with JBrain up.
+screen. It does that by **clearing the app's storage and cache (`pm clear`) and relaunching it**, so
+nothing survives a test: no logged-in session, and no wedged JBrain link. JBrain is an MQTT client
+inside the app whose state is file-backed — a force-stop leaves that state behind and the next
+connect hangs forever, which is why the reset wipes rather than restarts. The cost is a cold start
+(~20 s to the keypad; the app re-provisions from the server, so registration and lane are not lost).
+The reset then waits for the JBrain link and logs where it landed; the run's start logs it too, so a
+terminal found disconnected isn't mistaken for something a test did.
 
-The one exception is a **downed JBrain link**. JBrain is an MQTT client inside the app whose state is
-file-backed: once its reconnect is wedged, only clearing the app's storage recovers it — a
-force-stop leaves the state behind and the next connect hangs forever, so the mini panel reads
-"JBRAIN NOT CONNECTED" for every run after. So when the reset finds the link down it clears instead
-of restarting. That costs a slower cold start (~20 s to the keypad; the app re-provisions from the
-server, so registration and lane are not lost) and gives back a terminal actually connected.
+Results are not shown on the terminal — they live in the web UI, and the terminal is left sitting on
+the keypad.
 
-Per-flow overrides: `"resetSession": "clear"` to always wipe storage and cache after that flow,
-`false` to skip the reset entirely (the next run then starts wherever this one stopped), and
-`"resetDelay"` (ms) to change the pause before it.
+Per-flow overrides: `"resetSession": "restart"` to force-stop instead of wiping (faster, keeps
+storage), `false` to skip the reset entirely (the next run then starts wherever this one stopped),
+and `"resetDelay"` (ms) to change the pause before it.
 
 Note that a JBrain drop mid-test ends the customer session — the app PATCHes the session away and
 the panel returns to "Waiting for the next customer" — so a flaky link to the JBrain host shows up

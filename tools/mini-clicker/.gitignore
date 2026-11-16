@@ -1,0 +1,6 @@
+# Build output and the throwaway signing key — rebuild with ./build.sh.
+build/classes/
+build/dex/
+build/*.apk
+build/debug.keystore
+!build/mini-clicker.apk

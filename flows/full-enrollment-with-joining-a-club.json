@@ -1,0 +1,556 @@
+{
+  "name": "Full Enrollment with Joining a Club",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "example.com"
+    },
+    {
+      "name": "firstName",
+      "type": "firstName"
+    },
+    {
+      "name": "lastName",
+      "type": "lastName"
+    },
+    {
+      "name": "month",
+      "type": "month"
+    },
+    {
+      "name": "day",
+      "type": "day",
+      "min": 1,
+      "max": 9
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Confirm Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Add E-mail",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Enter E-mail Address"
+        },
+        {
+          "type": "inputText",
+          "value": "{{email}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ],
+      "wait": {
+        "type": "screen",
+        "screenId": "add-email-screen",
+        "timeout": 15000
+      }
+    },
+    {
+      "name": "Account Setup",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "First name"
+        },
+        {
+          "type": "inputText",
+          "value": "{{firstName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Last name"
+        },
+        {
+          "type": "inputText",
+          "value": "{{lastName}}"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Birthday",
+      "optional": true,
+      "optionalTimeout": 6000,
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerMonth",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{month}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/spinnerDay",
+          "wait": 700
+        },
+        {
+          "type": "tapText",
+          "value": "{{day}}",
+          "exact": true,
+          "wait": 600
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Zip Code",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Zip Code",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "10040"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Credit Card",
+      "steps": [
+        {
+          "type": "abCapture",
+          "value": "credit-card",
+          "wait": 800
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/apply_button"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_featured_clip",
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Start Saving",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Start saving!",
+          "timeout": 20000
+        },
+        {
+          "type": "tapText",
+          "value": "Start saving!"
+        }
+      ]
+    },
+    {
+      "name": "Rewards Tab",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        }
+      ]
+    },
+    {
+      "name": "Join a Club",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_club_join",
+          "timeout": 20000
+        },
+        {
+          "type": "screenshot",
+          "name": "clubs-before-join"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_club_join",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_join_club_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_club_name",
+          "pattern": ".+"
+        },
+        {
+          "type": "screenshot",
+          "name": "join-club-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_join_club_confirm",
+          "wait": 2500
+        }
+      ]
+    },
+    {
+      "name": "My Clubs",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_my_clubs",
+          "timeout": 20000
+        },
+        {
+          "type": "screenshot",
+          "name": "my-clubs-icon"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/expanded_header_my_clubs",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_clubs_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_clubs_title"
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_club_name",
+          "pattern": ".+"
+        },
+        {
+          "type": "screenshot",
+          "name": "my-clubs-modal"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_clubs_close"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Use this number",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Confirm",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Enter E-mail Address",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "inputText",
+      "value": "{{email}}",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapText",
+      "value": "First name",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{firstName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Last name",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "inputText",
+      "value": "{{lastName}}",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Account Setup"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerMonth",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{month}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/spinnerDay",
+      "wait": 700,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "{{day}}",
+      "exact": true,
+      "wait": 600,
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Birthday"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Zip Code",
+      "exact": true,
+      "screen": "Zip Code"
+    },
+    {
+      "type": "inputText",
+      "value": "10040",
+      "screen": "Zip Code"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "screen": "Zip Code"
+    },
+    {
+      "type": "abCapture",
+      "value": "credit-card",
+      "wait": 800,
+      "screen": "Credit Card"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/apply_button",
+      "screen": "Credit Card"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_featured_clip",
+      "wait": 2000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForText",
+      "value": "Start saving!",
+      "timeout": 20000,
+      "screen": "Start Saving"
+    },
+    {
+      "type": "tapText",
+      "value": "Start saving!",
+      "screen": "Start Saving"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 30000,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_club_join",
+      "timeout": 20000,
+      "screen": "Join a Club"
+    },
+    {
+      "type": "screenshot",
+      "name": "clubs-before-join",
+      "screen": "Join a Club"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_club_join",
+      "wait": 1500,
+      "screen": "Join a Club"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_join_club_overlay",
+      "timeout": 15000,
+      "screen": "Join a Club"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_club_name",
+      "pattern": ".+",
+      "screen": "Join a Club"
+    },
+    {
+      "type": "screenshot",
+      "name": "join-club-dialog",
+      "screen": "Join a Club"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_join_club_confirm",
+      "wait": 2500,
+      "screen": "Join a Club"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_my_clubs",
+      "timeout": 20000,
+      "screen": "My Clubs"
+    },
+    {
+      "type": "screenshot",
+      "name": "my-clubs-icon",
+      "screen": "My Clubs"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/expanded_header_my_clubs",
+      "wait": 1500,
+      "screen": "My Clubs"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_clubs_overlay",
+      "timeout": 15000,
+      "screen": "My Clubs"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_clubs_title",
+      "screen": "My Clubs"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_club_name",
+      "pattern": ".+",
+      "screen": "My Clubs"
+    },
+    {
+      "type": "screenshot",
+      "name": "my-clubs-modal",
+      "screen": "My Clubs"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_clubs_close",
+      "screen": "My Clubs"
+    }
+  ],
+  "id": "full-enrollment-with-joining-a-club",
+  "createdAt": "2026-10-04T11:05:22.310Z",
+  "updatedAt": "2026-10-04T11:05:22.310Z"
+}

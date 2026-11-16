@@ -1,6 +1,6 @@
 {
   "id": "enroll-full-flow",
-  "name": "Enroll - Full Flow",
+  "name": "Full Enrollment Process (EN)",
   "appId": "com.appcard.androidterminal",
   "tags": [],
   "folderId": "user-enrollment",
@@ -175,9 +175,40 @@
           "value": "com.appcard.androidterminal:id/apply_button"
         }
       ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_featured_clip",
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Start Saving",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Start saving!",
+          "timeout": 20000
+        },
+        {
+          "type": "tapText",
+          "value": "Start saving!"
+        }
+      ]
     }
   ],
-  "updatedAt": "2026-09-09T05:59:48.640Z",
+  "updatedAt": "2026-09-16T13:28:52.914Z",
   "steps": [
     {
       "type": "enterNumber",
@@ -300,6 +331,29 @@
       "type": "tapId",
       "value": "com.appcard.androidterminal:id/apply_button",
       "screen": "Credit Card"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_featured_clip",
+      "wait": 2000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForText",
+      "value": "Start saving!",
+      "timeout": 20000,
+      "screen": "Start Saving"
+    },
+    {
+      "type": "tapText",
+      "value": "Start saving!",
+      "screen": "Start Saving"
     }
   ]
 }

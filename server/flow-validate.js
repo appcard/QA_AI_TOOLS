@@ -7,6 +7,8 @@ export const STEP_TYPES = [
   "tapId",
   "tapDesc",
   "tapIfPresent",
+  "tapWhilePresent",
+  "scrollTo",
   "inputText",
   "enterNumber",
   "pressKey",
@@ -19,6 +21,7 @@ export const STEP_TYPES = [
   "waitForDesc",
   "assertVisible",
   "assertNotVisible",
+  "assertMatches",
   "screenshot",
   "abCapture",
   "screenGuard"
@@ -41,7 +44,7 @@ function checkStep(step, path, errors) {
     errors.push(`${path}: unknown step type "${step.type}"`);
   }
   // Soft field checks — catch obvious mistakes without blocking legacy quirks.
-  if (["tapText","tapId","tapDesc","waitForText","waitForId","waitForDesc","inputText","enterNumber","assertVisible","assertNotVisible","abCapture"].includes(step.type)) {
+  if (["tapText","tapId","tapDesc","tapWhilePresent","scrollTo","waitForText","waitForId","waitForDesc","inputText","enterNumber","assertVisible","assertNotVisible","abCapture"].includes(step.type)) {
     if (step.value == null || String(step.value).trim() === "") {
       errors.push(`${path}: "${step.type}" requires value`);
     }

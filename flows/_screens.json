@@ -22,8 +22,8 @@
     "name": "Coupons",
     "match": [
       {
-        "by": "text",
-        "value": "Featured Savings"
+        "by": "id",
+        "value": "com.appcard.androidterminal:id/view_featured_title"
       }
     ],
     "createdAt": "2026-07-07T11:28:41.263Z",

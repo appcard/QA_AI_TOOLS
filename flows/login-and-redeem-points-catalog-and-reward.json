@@ -1,0 +1,183 @@
+{
+  "name": "Login and redeem a points catalog item and a reward",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000
+    },
+    {
+      "name": "Redeem a points catalog item",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "waitForText",
+          "value": "PTS.",
+          "exact": true,
+          "timeout": 20000
+        },
+        {
+          "type": "tapText",
+          "value": "PTS.",
+          "exact": true,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_value"
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-redeemed"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Awaiting redemption"
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-awaiting-redemption"
+        }
+      ]
+    },
+    {
+      "name": "Redeem a reward",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "LEFT",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_value"
+        },
+        {
+          "type": "screenshot",
+          "name": "reward-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "reward-redeemed"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Awaiting redemption"
+        },
+        {
+          "type": "screenshot",
+          "name": "rewards-awaiting-redemption"
+        }
+      ],
+      "optional": true,
+      "optionalTimeout": 20000,
+      "presentWhen": {
+        "by": "text",
+        "value": "LEFT"
+      }
+    }
+  ],
+  "id": "login-and-redeem-points-catalog-and-reward",
+  "createdAt": "2026-09-09T13:10:00.000Z",
+  "updatedAt": "2026-09-15T08:30:00.000Z",
+  "folderId": "login-flows",
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001",
+      "secret": false
+    }
+  ]
+}

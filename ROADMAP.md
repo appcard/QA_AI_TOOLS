@@ -3,7 +3,7 @@
 Living plan after the hardening pass of **2026-09-09** (P0 / P1 / P2).
 Update this file when a phase ships or priorities change.
 
-Project path: `C:\NTR\autumation`
+Project path: `C:\NTR\automation`
 
 Stack: Node ESM, Express, WebSocket, raw ADB engine, Playwright (web), vanilla SPA
 
@@ -86,7 +86,6 @@ instance (curl), not just read.
 | Item | Why |
 |------|-----|
 | ~~`git init` + first commit~~ **done 2026-09-09** | History, blame, safe reverts |
-| Rename folder `autumation` to `automation` when convenient | Fewer typos in scripts/docs |
 | Document "do not commit `runs/` / snapshots" in onboarding | PII / merchant config |
 | Optional: relocate `config-snapshots.json` off the repo tree | Sensitive payloads |
 

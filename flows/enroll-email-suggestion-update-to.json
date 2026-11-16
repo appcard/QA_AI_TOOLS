@@ -1,0 +1,255 @@
+{
+  "id": "enroll-email-suggestion-update-to",
+  "name": "Enroll - E-mail suggestion: Update To",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "user-enrollment",
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "gmail.co"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Approve Phone Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Add E-mail",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_email_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Enter E-mail Address"
+        },
+        {
+          "type": "inputText",
+          "value": "{{email}}"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_email_confirm"
+        }
+      ]
+    },
+    {
+      "name": "Suggestion Modal",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "value": "The domain for the e-mail address you entered appears to be incorrect"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Update To"
+        },
+        {
+          "type": "assertVisible",
+          "value": "@gmail.com"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Keep"
+        },
+        {
+          "type": "assertVisible",
+          "value": "{{email}}",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "value": "Edit E-mail Address"
+        },
+        {
+          "type": "screenshot",
+          "name": "email-suggestion-modal"
+        }
+      ]
+    },
+    {
+      "name": "Chose Update To",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Update To"
+        },
+        {
+          "type": "waitForText",
+          "value": "Please fill in your first and last name",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_edit_email_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tvTitle"
+        },
+        {
+          "type": "screenshot",
+          "name": "after-update-to"
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-09-10T08:39:57.450Z",
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Use this number",
+      "screen": "Approve Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Confirm",
+      "screen": "Approve Phone Number"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_email_title",
+      "timeout": 20000,
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Enter E-mail Address",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "inputText",
+      "value": "{{email}}",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_email_confirm",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+      "timeout": 15000,
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "The domain for the e-mail address you entered appears to be incorrect",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Update To",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "@gmail.com",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Keep",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "{{email}}",
+      "exact": true,
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Edit E-mail Address",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "screenshot",
+      "name": "email-suggestion-modal",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "tapText",
+      "value": "Update To",
+      "screen": "Chose Update To"
+    },
+    {
+      "type": "waitForText",
+      "value": "Please fill in your first and last name",
+      "timeout": 15000,
+      "screen": "Chose Update To"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+      "screen": "Chose Update To"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tvTitle",
+      "screen": "Chose Update To"
+    },
+    {
+      "type": "screenshot",
+      "name": "after-update-to",
+      "screen": "Chose Update To"
+    }
+  ]
+}

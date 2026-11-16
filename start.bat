@@ -32,7 +32,7 @@ if not exist "node_modules" (
 echo.
 echo Starting server on http://localhost:%PORT%
 echo Opening browser...
-start "" "http://localhost:%PORT%"
+start "" "http://127.0.0.1:4100/ntr-boot.html?port=%PORT%&path=%CD%"
 
 echo Press Ctrl+C to stop.
 echo.

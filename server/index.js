@@ -2,20 +2,25 @@ import express from "express";
 import { WebSocketServer } from "ws";
 import http from "node:http";
 import fs from "node:fs/promises";
+import { openSync, statSync } from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import * as settings from "./settings-store.js"; // must precede ./adb.js — see settings-store.js
 import * as adb from "./adb.js";
+import { deliverRunEmail } from "./mailer.js";
+import { artifactRel, buildFailure, writeFailureReport } from "./failure-report.js";
+import { startRecording, stopRecording } from "./video.js";
 import { parseNodes, findNode, nodeExists, describeMiniScreen, jbrainState, miniSnapshot, miniSummary } from "./ui-tree.js";
+import { readMini } from "./mini-read.js";
 import * as store from "./flows-store.js";
 import * as screensStore from "./screens-store.js";
 import * as pools from "./number-pools.js";
 import * as wireless from "./wireless.js";
 import * as deviceNames from "./device-names.js";
 import * as fake from "./fake-data.js";
-import { runFlow } from "./engine.js";
+import { runFlow, DEFAULT_APP_ID } from "./engine.js";
 import { createDriver } from "./driver.js";
 import { buildXlsx } from "./xlsx.js";
 import { pruneRuns } from "./retention.js";
@@ -176,6 +181,28 @@ app.post("/api/settings", async (req, res) => {
     res.json(await settings.update(req.body || {}));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Prove the mail settings work without waiting out a real run: re-sends the most
+// recent finished run (or a stand-in, on a fresh install with no history).
+app.post("/api/settings/email-test", async (_req, res) => {
+  const last = [...runs.values()]
+    .filter((r) => r.status !== "running")
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))[0];
+  const sample = last || {
+    id: "email-test", status: "passed", target: "ntr",
+    startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(),
+    items: [{ flowId: "sample", name: "Mail settings test", status: "passed", durationMs: 1000 }],
+    events: [],
+  };
+  try {
+    const r = await deliverRunEmail(sample, path.join(RUNS_DIR, sample.id));
+    if (r.mode === "preview") return res.json({ ok: true, preview: true, file: r.previewFile, run: sample.id });
+    if (!r.sent) return res.status(400).json({ error: "Set both the SMTP URL and Email to in Settings first" });
+    res.json({ ok: true, to: settings.get("emailTo"), run: sample.id });
+  } catch (e) {
+    res.status(502).json({ error: e.message });
   }
 });
 
@@ -365,11 +392,12 @@ function logcatStatus() {
 
 function stopLogcat() {
   if (!logcat) return;
-  const { proc, timer, pidTimer, serial } = logcat;
+  const { proc, timer, pidTimer, retryTimer, serial } = logcat;
   clearInterval(timer);
   clearInterval(pidTimer);
+  clearTimeout(retryTimer); // a pending respawn would otherwise resurrect the stream
   logcat = null; // clear first so the process' close handler doesn't recurse
-  try { proc.kill(); } catch { /* already gone */ }
+  try { proc && proc.kill(); } catch { /* already gone */ }
   broadcast({ ...logcatStatus(), serial });
 }
 
@@ -464,6 +492,21 @@ app.get("/api/mini-screen", async (req, res) => {
   }
 });
 
+// Just the mini panel's subtree, for the live mirror's idle polling: the main half
+// comes off screencap, and this is the only way to refresh the other one when no run
+// is dumping trees. Dumps are queued per device (see adb.uiDumpXml), so this cannot
+// collide with a flow's own dump.
+app.get("/api/mini", async (req, res) => {
+  const { serial } = req.query;
+  if (!serial) return res.status(400).json({ error: "serial is required" });
+  try {
+    const { mini, note } = await readMini(parseNodes(await adb.uiDumpXml(serial)), serial);
+    res.set("Cache-Control", "no-store").json({ mini, miniNote: note });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 // Both screens in one capture, for the topbar's screenshot button. The main LCD
 // comes off screencap; the mini panel cannot be captured at all (see above), so
 // its view subtree is returned with bounds and the client draws it. One dump
@@ -475,7 +518,7 @@ app.get("/api/screenshot", async (req, res) => {
     // Sequentially: a screencap and a uiautomator dump at once is exactly the
     // kind of overlap these terminals fail on.
     const png = await adb.screencap(serial);
-    const { mini, note } = miniSnapshot(parseNodes(await adb.uiDumpXml(serial)));
+    const { mini, note } = await readMini(parseNodes(await adb.uiDumpXml(serial)), serial);
     res.set("Cache-Control", "no-store").json({
       serial,
       takenAt: new Date().toISOString(),
@@ -490,42 +533,72 @@ app.get("/api/screenshot", async (req, res) => {
 
 async function startLogcat(serial, pkg) {
   stopLogcat();
+  // The stock 256 KiB buffer is evicted within minutes by other apps' noise, so a
+  // dump taken after a flow finds none of the terminal's HTTP log. Give it room.
+  await adb.setLogBufferSize(serial);
   // Clear the ring buffer first so the stream shows lines from now on rather
-  // than dumping the whole (large) historical buffer. Safe across Android 5–12.
+  // than dumping the whole (large) historical buffer. Safe across Android 5-12.
   await adb.clearLogcat(serial);
-  const proc = adb.spawnLogcat(serial);
-  logcat = { serial, pkg: pkg || null, pids: new Set(), proc, buffer: [], timer: null, pidTimer: null, carry: "", lastMatched: false };
+  logcat = { serial, pkg: pkg || null, pids: new Set(), proc: null, buffer: [], timer: null, pidTimer: null, retryTimer: null, carry: "", lastMatched: false };
   const target = logcat;
-  proc.stdout.on("data", (d) => {
-    if (logcat !== target) return;
-    const text = logcat.carry + d.toString();
-    // adb on Windows turns logcat's "\r\n" into "\r\r\n"; \r* eats every one of
-    // them. A leftover \r breaks any regex ending in "$" for every consumer.
-    const parts = text.split(/\r*\n/);
-    logcat.carry = parts.pop(); // keep the trailing partial line for the next chunk
-    for (const raw of parts) {
-      if (!raw) continue;
-      const m = raw.match(LOGCAT_LINE_RE);
-      if (logcat.pkg) {
-        // Keep only this package's processes. Prefix-less continuation lines are
-        // kept when the line they continue was kept, so stack traces stay whole.
-        if (m) logcat.lastMatched = logcat.pids.has(m[1]);
-        if (!logcat.lastMatched) continue;
+
+  // adb-over-wi-fi drops these terminals every few minutes; the child then exits
+  // and the Logs tab stays empty for the rest of the session. Reconnect and
+  // respawn instead of giving up — stopLogcat() is what actually ends a stream.
+  const spawnStream = () => {
+    const proc = adb.spawnLogcat(serial);
+    target.proc = proc;
+    proc.stdout.on("data", (d) => {
+      if (logcat !== target) return;
+      const text = target.carry + d.toString();
+      // adb on Windows turns logcat's CRLF into CR CR LF; the \r* below
+      // eats every one of them. A leftover CR breaks any regex ending in "$".
+      const parts = text.split(/\r*\n/);
+      target.carry = parts.pop(); // keep the trailing partial line for the next chunk
+      for (const raw of parts) {
+        if (!raw) continue;
+        const m = raw.match(LOGCAT_LINE_RE);
+        if (target.pkg) {
+          // Keep only this package's processes. Prefix-less continuation lines are
+          // kept when the line they continue was kept, so stack traces stay whole.
+          if (m) target.lastMatched = target.pids.has(m[1]);
+          if (!target.lastMatched) continue;
+        }
+        target.buffer.push({ line: raw, level: m ? m[2] : null });
       }
-      logcat.buffer.push({ line: raw, level: m ? m[2] : null });
-    }
-    // Guard against an unbounded buffer if a very chatty device outruns flushes.
-    if (logcat.buffer.length > 5000) logcat.buffer.splice(0, logcat.buffer.length - 5000);
-  });
-  proc.stderr.on("data", () => { /* adb diagnostics — ignore */ });
-  proc.on("close", () => { if (logcat === target) stopLogcat(); });
-  proc.on("error", () => { if (logcat === target) stopLogcat(); });
+      // Guard against an unbounded buffer if a very chatty device outruns flushes.
+      if (target.buffer.length > 5000) target.buffer.splice(0, target.buffer.length - 5000);
+    });
+    proc.stderr.on("data", () => { /* adb diagnostics — ignore */ });
+    const respawn = () => {
+      if (logcat !== target || target.retryTimer) return;
+      target.carry = ""; // a half-line from the dead stream would corrupt the next one
+      target.retryTimer = setTimeout(async () => {
+        target.retryTimer = null;
+        if (logcat !== target) return;
+        await reattach(serial);
+        if (logcat === target) spawnStream();
+      }, 2000);
+    };
+    proc.on("close", respawn);
+    proc.on("error", respawn);
+  };
+  spawnStream();
+
   logcat.timer = setInterval(flushLogcat, 300);
   if (pkg) {
     await refreshLogcatPids(); // resolve once up front so filtering starts immediately
     if (logcat === target) logcat.pidTimer = setInterval(refreshLogcatPids, 3000);
   }
   broadcast(logcatStatus());
+}
+
+// A wireless device that fell off needs an explicit `adb connect` — nothing
+// re-attaches it on its own. USB serials have no host:port to dial, so skip them.
+async function reattach(serial) {
+  const m = /^(.+):(\d+)$/.exec(serial);
+  if (!m) return;
+  try { await adb.connect(m[1], Number(m[2])); } catch { /* still down — the next retry tries again */ }
 }
 
 app.post("/api/logcat/start", async (req, res) => {
@@ -560,6 +633,10 @@ app.get("/api/logcat/dump", async (req, res) => {
   if (!serial) return res.status(400).json({ error: "serial is required" });
   try {
     const text = await adb.dumpLogcat(serial);
+    // Grow the buffer *after* reading it, so the next dump has history to find:
+    // these units ship 256 KiB and a vendor app spams it, which evicts a login's
+    // HTTP log within minutes.
+    await adb.setLogBufferSize(serial);
     let pids = null;
     if (pkg) {
       const list = await adb.pidsForPackage(serial, pkg);
@@ -586,6 +663,8 @@ app.get("/api/logcat/dump", async (req, res) => {
 // from its own log, and return the COMPLETE body. Android truncates log messages
 // at ~4KB, so large catalogs (rewards ~19KB) can only be read in full this way.
 // Deliberately narrow: https only, and only auth/content headers are forwarded.
+// The character terminal builds from 0.15 print in place of a credential.
+const MASK_CHAR = "█";
 const REPLAY_HEADER_OK = /^(x-authorization-appcard|appcard-[\w-]+|authorization|accept|content-type|user-agent)$/i;
 
 // This endpoint forwards real, captured AppCard Authorization/AppCard-* headers
@@ -621,6 +700,26 @@ app.post("/api/http-replay", async (req, res) => {
   for (const [k, v] of Object.entries(headers || {})) {
     if (REPLAY_HEADER_OK.test(k) && typeof v === "string") fwd[k] = v;
   }
+
+  // Terminal builds from 0.15 print their auth headers as block characters
+  // instead of the token, so a request captured from the log carries nothing
+  // usable - and fetch() rejects a non-Latin-1 header value outright. Swap in
+  // the credentials from Settings whenever what arrived is masked or absent.
+  const missing = [];
+  for (const [header, setting] of [["X-Authorization-AppCard", "appcardAuth"],
+                                   ["AppCard-Partner-API-key", "appcardPartnerKey"]]) {
+    const at = Object.keys(fwd).find((k) => k.toLowerCase() === header.toLowerCase());
+    if (at && !fwd[at].includes(MASK_CHAR)) continue; // the log carried the real thing
+    const configured = settings.get(setting);
+    if (at) delete fwd[at];
+    if (configured) fwd[header] = configured;
+    else missing.push(header);
+  }
+  if (missing.length)
+    return res.status(400).json({
+      error: `this terminal build masks ${missing.join(" and ")} in its log — ` +
+             "set the credentials under Settings → Terminal API to re-fetch payloads in full",
+    });
 
   // GET only: replaying a POST could re-run a state-changing call (end a session,
   // reject a coupon). Reads are safe to repeat; writes are not.
@@ -806,7 +905,9 @@ app.post("/api/screens/:id/image", async (req, res) => {
   if (!serial) return res.status(400).json({ error: "serial is required" });
   try {
     const png = await adb.screencap(serial);
-    res.json(await screensStore.saveImage(req.params.id, png, lang));
+    // Best-effort: stamps the screen with the build the picture came from.
+    const version = await adb.packageVersion(serial, DEFAULT_APP_ID);
+    res.json(await screensStore.saveImage(req.params.id, png, lang, version));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -872,6 +973,16 @@ app.post("/api/flows/:id/move", async (req, res) => {
     res.status(400).json({ error: e.message });
   }
 });
+// Copy a flow into a folder (body: { folderId, name? }). Used by the flow list's
+// "copy to folder" action — e.g. pulling tests into the Regression folder. The
+// UI copies a whole selection by calling this once per flow.
+app.post("/api/flows/:id/copy", async (req, res) => {
+  try {
+    res.json(await store.copyFlow(req.params.id, req.body || {}));
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message, details: e.details });
+  }
+});
 app.get("/api/flows/:id", async (req, res) => {
   const flow = await store.getFlow(req.params.id);
   if (!flow) return res.status(404).json({ error: "not found" });
@@ -905,22 +1016,68 @@ app.post("/api/restart", (_req, res) => {
   res.json({ ok: true });
   console.log("\n  Restart requested — relaunching server...\n");
   setTimeout(() => {
+    let child;
     try {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      // The replacement must NOT inherit this process's stdio. Whenever the server
+      // was started from a console or pipe that dies with it — a terminal window
+      // since closed, a parent shell that has exited — the child's first
+      // console.log writes to a dead handle, throws, and the process is gone
+      // before it ever binds the port. The restart then looks like the server
+      // simply never came back. Fresh handles onto server-run.log always work,
+      // and double as the log of a server nobody is watching a console for.
+      const out = openSync(path.join(ROOT, "server-run.log"), "a");
+      child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
         detached: true,
-        stdio: "inherit",
+        stdio: ["ignore", out, out],
         cwd: ROOT,
         env: process.env,
       });
-      child.unref();
     } catch (e) {
       console.error("Failed to spawn new instance:", e.message);
+      return; // nothing took over — staying up beats exiting into nothing
     }
-    process.exit(0);
+    // Only hand the port over once the replacement actually exists.
+    child.once("spawn", () => {
+      child.unref();
+      process.exit(0);
+    });
+    child.once("error", (e) => console.error("Restart failed, staying up:", e.message));
   }, 200);
 });
 
 // ---------- Runs ----------
+
+// An E2E flow is written as a sequence of existing tests: a screen of the form
+// { includeFlow: "<flow id>" } is replaced by that flow's screens, each tagged
+// with the included flow's target so the engine knows which driver to use. The
+// included flow's variables come along too (the host's own win on a name clash).
+// One level deep only — deep enough to compose tests, shallow enough that a flow
+// can't include itself into a loop.
+async function expandIncludes(flow, depth = 0) {
+  const list = Array.isArray(flow.screens) ? flow.screens : [];
+  if (!list.some((sc) => sc && sc.includeFlow)) return flow;
+  if (depth > 3) throw new Error(`"${flow.name}" nests includeFlow too deeply`);
+  const screens = [];
+  const vars = [];
+  for (const sc of list) {
+    if (!sc || !sc.includeFlow) { screens.push(sc); continue; }
+    const inc = await store.getFlow(sc.includeFlow);
+    if (!inc) throw new Error(`"${flow.name}" includes unknown flow "${sc.includeFlow}"`);
+    const sub = await expandIncludes(inc, depth + 1);
+    const target = sub.target || "ntr";
+    for (const s of sub.screens || []) screens.push({ ...s, target: s.target || target });
+    vars.push(...(sub.variables || []));
+  }
+  const names = new Set((flow.variables || []).map((v) => v && v.name));
+  const merged = [...vars.filter((v) => v && !names.has(v.name)), ...(flow.variables || [])];
+  return { ...flow, screens, variables: merged };
+}
+
+// Every target a flow drives: its own, plus any named by an individual screen.
+const targetsOf = (f) => [
+  ...new Set([f.target || "ntr", ...(f.screens || []).map((sc) => sc && sc.target).filter(Boolean)]),
+];
+
 // Body: { serial, flowIds: [...] }  -> runs the flows sequentially on the device.
 app.post("/api/run", async (req, res) => {
   const { serial, flowIds, repeat: repeatRaw } = req.body || {};
@@ -930,25 +1087,38 @@ app.post("/api/run", async (req, res) => {
   const baseFlows = [];
   for (const id of flowIds) {
     const f = await store.getFlow(id);
-    if (f) baseFlows.push(f);
+    if (!f) continue;
+    try { baseFlows.push(await expandIncludes(f)); }
+    catch (e) { return res.status(400).json({ error: e.message }); }
   }
   if (!baseFlows.length) return res.status(400).json({ error: "no valid flows" });
 
-  // Which target the run drives is a property of the flows: web flows carry
-  // target:"web" and need no device; NTR flows (the default) need a serial.
-  const target = baseFlows[0].target || "ntr";
-  if (baseFlows.some((f) => (f.target || "ntr") !== target))
-    return res.status(400).json({ error: "all flows in a run must share the same target (ntr or web)" });
-  if (target === "ntr" && !serial) return res.status(400).json({ error: "serial is required" });
+  // Which target a flow drives is a property of the flow: web flows carry
+  // target:"web" and need no device; NTR flows (the default) need a serial. A
+  // selection may mix the two — a folder like General or Regression naturally holds
+  // both — so the flows are grouped by target and the run swaps drivers between the
+  // groups (see executeRun). NTR first: the device work is the slow half.
+  const targetOf = (f) => f.target || "ntr";
+  const grouped = [...baseFlows.filter((f) => targetOf(f) === "ntr"), ...baseFlows.filter((f) => targetOf(f) !== "ntr")];
+  const targets = [...new Set(grouped.flatMap(targetsOf))];
+  if (targets.includes("ntr") && !serial) return res.status(400).json({ error: "serial is required" });
 
-  // One in-flight run per device (and one web run at a time).
-  const lockKey = target === "web" ? "web" : String(serial);
+  // One in-flight run per device, and one web run at a time. A mixed run holds both
+  // locks, so it conflicts with anything already using either.
+  const lockKeysOf = (r) => {
+    const ts = r.targets || [r.target || "ntr"]; // runs restored from disk predate `targets`
+    const keys = [];
+    if (ts.includes("ntr")) keys.push(String(r.deviceSerial));
+    if (ts.some((t) => t !== "ntr")) keys.push("web");
+    return keys;
+  };
+  const myKeys = lockKeysOf({ targets, deviceSerial: serial });
   const busy = [...runs.values()].find(
-    (r) => r.status === "running" && (r.target === "web" ? "web" : String(r.deviceSerial)) === lockKey
+    (r) => r.status === "running" && lockKeysOf(r).some((k) => myKeys.includes(k))
   );
   if (busy) {
     return res.status(409).json({
-      error: `device busy: run ${busy.id} is still running on ${lockKey}`,
+      error: `device busy: run ${busy.id} is still running on ${lockKeysOf(busy).join(", ")}`,
       runId: busy.id,
     });
   }
@@ -958,18 +1128,22 @@ app.post("/api/run", async (req, res) => {
   // session between runs, so repeating an enroll flow enrolls N distinct users.
   const repeat = Math.min(Math.max(parseInt(repeatRaw, 10) || 1, 1), 1000);
   const flows = [];
-  for (let i = 0; i < repeat; i++) flows.push(...baseFlows);
+  for (let i = 0; i < repeat; i++) flows.push(...grouped);
 
   const runId = nextRunId();
   const run = {
     id: runId,
     status: "running",
-    target,
-    deviceSerial: target === "web" ? null : serial,
+    // `target` stays a single value for older consumers (history rows, the xlsx
+    // export); `targets` is the full set the run actually drives.
+    target: targets.length === 1 ? targets[0] : "mixed",
+    targets,
+    deviceSerial: targets.includes("ntr") ? serial : null,
     repeat,
     items: flows.map((f, i) => ({
       flowId: f.id,
-      name: repeat > 1 ? `${f.name} #${Math.floor(i / baseFlows.length) + 1}` : f.name,
+      target: f.target || "ntr",
+      name: repeat > 1 ? `${f.name} #${Math.floor(i / grouped.length) + 1}` : f.name,
       status: "pending",
     })),
     events: [],
@@ -981,7 +1155,7 @@ app.post("/api/run", async (req, res) => {
   res.json({ runId, repeat });
 
   // Fire and forget; progress streams over the WebSocket.
-  executeRun(run, flows, serial, target).catch((e) => {
+  executeRun(run, flows, serial).catch((e) => {
     run.status = "error";
     run.finishedAt = new Date().toISOString();
     emit(run, "run-error", { error: e.message });
@@ -1028,6 +1202,48 @@ app.delete("/api/runs/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Per-flow durations, rolled up from the persisted run history (`runs` is hydrated
+// from every kept run.json at startup, so this needs no separate store). Only
+// passed items count: a flow that failed halfway is not a sample of how long it
+// takes, and the Run view uses avgMs as the yardstick for its progress bar.
+const TIMING_SAMPLES = 20; // recent runs only, so the average tracks current behaviour
+const RECENT_RESULTS = 5; // per-flow result history shown in the Run picker
+app.get("/api/flow-timings", (_req, res) => {
+  const byFlow = {};
+  const resultsByFlow = {};
+  // Newest first, so the first item seen per flow is its last run and the slice
+  // below keeps the most recent samples.
+  const ordered = [...runs.values()].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  for (const r of ordered) {
+    // Items reversed too: a repeated run holds several samples of the same flow in
+    // execution order, so the last one is at the end, not the start.
+    for (const it of [...(r.items || [])].reverse()) {
+      if (!it || !it.flowId) continue;
+      // Every outcome counts here — the Run picker shows the last few results,
+      // failures included.
+      const results = (resultsByFlow[it.flowId] ||= []);
+      if (results.length < RECENT_RESULTS)
+        results.push({ status: it.status, at: r.startedAt || null, runId: r.id, durationMs: it.durationMs ?? null });
+      if (it.status !== "passed") continue;
+      if (typeof it.durationMs !== "number" || !(it.durationMs > 0)) continue;
+      (byFlow[it.flowId] ||= []).push(it.durationMs);
+    }
+  }
+  const out = {};
+  // A flow that has only ever failed has results but no timings, so the union of
+  // both maps decides which flows appear.
+  for (const flowId of new Set([...Object.keys(byFlow), ...Object.keys(resultsByFlow)])) {
+    const recent = (byFlow[flowId] || []).slice(0, TIMING_SAMPLES);
+    out[flowId] = {
+      lastMs: recent[0],
+      avgMs: recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length) : null,
+      samples: recent.length,
+      recent: resultsByFlow[flowId] || [],
+    };
+  }
+  res.json(out);
+});
+
 app.get("/api/runs", (_req, res) => {
   const list = [...runs.values()]
     .map((r) => {
@@ -1068,8 +1284,6 @@ app.get("/api/runs", (_req, res) => {
           // Captured screens (screenshot steps, failure shots, A/B samples) — history
           // uses this to offer the screens report only for runs that have one.
           screens: (r.events || []).filter(isCaptureEvent).length,
-          logErrorTotal: (r.logErrors || []).reduce((n, g) => n + g.count, 0),
-          logErrorUnique: (r.logErrors || []).length,
         },
       };
     })
@@ -1105,23 +1319,13 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
 
   const count = (items, s) => items.filter((i) => i.status === s).length;
 
-  // Compact inline summary of the top error groups, so the Runs sheet shows what
-  // the errors were (not just a count). Full per-error detail is on the Log Errors sheet.
-  const errorSummary = (r) =>
-    (r.logErrors || [])
-      .slice(0, 5)
-      .map((g) => `${g.tag} ${g.count}x: ${String(g.message).slice(0, 80)}`)
-      .join(" | ");
-
   const runsSheet = [
-    ["Run ID", "Status", "Started", "Finished", "Duration (s)", "Device", "Flows", "Passed", "Failed", "Skipped", "Flow Details", "A/B Samples", "A/B Breakdown", "Log Errors", "Distinct Errors", "Top Errors"],
+    ["Run ID", "Status", "Started", "Finished", "Duration (s)", "Device", "Flows", "Passed", "Failed", "Skipped", "Flow Details", "A/B Samples", "A/B Breakdown"],
   ];
   const flowsSheet = [["Run ID", "Started", "Flow", "Status", "Error", "Variables"]];
-  const errorsSheet = [["Run ID", "Started", "Count", "Level", "Tag", "Message"]];
 
   for (const r of all) {
     const items = r.items || [];
-    const logErrors = r.logErrors || [];
     runsSheet.push([
       r.id,
       r.status,
@@ -1136,9 +1340,6 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
       items.map((i) => `${i.name} [${i.status}]`).join(" · "),
       (r.abCaptures || []).length,
       abBreakdown(r),
-      logErrors.reduce((n, g) => n + g.count, 0),
-      logErrors.length,
-      errorSummary(r),
     ]);
     for (const i of items) {
       flowsSheet.push([
@@ -1150,15 +1351,11 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
         i.vars ? Object.entries(i.vars).map(([k, v]) => `${k}=${v}`).join(", ") : "",
       ]);
     }
-    for (const g of logErrors) {
-      errorsSheet.push([r.id, r.startedAt || "", g.count, g.level === "F" ? "FATAL" : "ERROR", g.tag, g.message]);
-    }
   }
 
   const buf = buildXlsx([
     { name: "Runs", rows: runsSheet },
     { name: "Flows", rows: flowsSheet },
-    { name: "Log Errors", rows: errorsSheet },
   ]);
   const stamp = new Date().toISOString().slice(0, 10);
   res
@@ -1200,7 +1397,7 @@ app.post("/api/runs/:id/show-on-device", async (req, res) => {
   const serial = (req.body && req.body.serial) || run.deviceSerial;
   if (!serial) return res.status(400).json({ error: "serial is required" });
   try {
-    await adb.collapseStatusBar(serial); // clear any run-end notification shade first
+    await adb.collapseStatusBar(serial); // make sure no shade is covering the screen
     await adb.reverse(serial, PORT); // let the terminal's browser reach this server
     try { await adb.enableChromeNoFirstRun(serial); } catch { /* best-effort */ }
     await adb.openInChrome(serial, `http://localhost:${PORT}/api/runs/${encodeURIComponent(run.id)}/ab-report`);
@@ -1414,29 +1611,6 @@ function renderAbReportHtml(run) {
   </body></html>`;
 }
 
-// Collapse error-level logcat lines into counted groups. Variable bits (hex
-// addresses, numbers) are masked so "id=123 failed" and "id=456 failed" fold
-// into one group; the first raw message seen is kept as the sample to display.
-function groupLogErrors(lines) {
-  const groups = new Map();
-  for (const l of lines) {
-    const norm = l.message
-      .replace(/0x[0-9a-fA-F]+/g, "0x…")
-      .replace(/\b\d[\d.,:]*\b/g, "#")
-      .replace(/\s+/g, " ")
-      .trim();
-    const key = `${l.tag}|${norm}`;
-    let g = groups.get(key);
-    if (!g) {
-      g = { tag: l.tag, level: l.level, message: l.message, count: 0 };
-      groups.set(key, g);
-    }
-    g.count++;
-    if (l.level === "F") g.level = "F"; // a fatal in the group makes the whole group fatal
-  }
-  return [...groups.values()].sort((a, b) => b.count - a.count);
-}
-
 // Live-only events: `mini-frame` streams the mini panel's current content to the run
 // aside. It is state, not history — recording one per screen change would grow
 // run.json (and every /api/runs/:id response) with node lists nothing reads back.
@@ -1474,8 +1648,8 @@ async function noteJbrainAtStart(run, serial) {
   }
 }
 
-async function executeRun(run, flows, serial, target = "ntr") {
-  emit(run, "run-start", { deviceSerial: serial, target, flows: flows.map((f) => f.name) });
+async function executeRun(run, flows, serial) {
+  emit(run, "run-start", { deviceSerial: serial, target: run.target, flows: flows.map((f) => f.name) });
   const runDir = path.join(RUNS_DIR, run.id);
   await fs.mkdir(runDir, { recursive: true });
 
@@ -1493,28 +1667,46 @@ async function executeRun(run, flows, serial, target = "ntr") {
     }
   }, runMaxMs);
 
-  // The driver is the single target abstraction the run talks to (see driver.js):
-  // the NTR terminal bound to a serial, or a web browser for web flows.
-  const driver = createDriver({ target, serial });
-
-  // Prepare the target before the run's flows execute. NTR: clear any leftover
-  // "test ended" shade and reset the log buffer. Web: launch the browser.
-  // Clearing the buffer (`adb logcat -c`) also ends any concurrent `adb logcat`
-  // reader, which would silently kill a live Logs-tab stream exactly when a run
-  // starts — the moment you most want to watch it. Restart it afterwards.
+  // The driver is the target abstraction the run talks to (see driver.js): the NTR
+  // terminal bound to a serial, or a web browser for web flows. A run may hold
+  // both — /api/run groups the flows by target — so drivers are built on demand and
+  // the previous one is torn down when the target changes.
   const liveLog = logcat ? { serial: logcat.serial, pkg: logcat.pkg } : null;
-  await driver.beginRun();
-  // Read the JBrain link before the run touches anything. A test that ran with the
-  // lane's JBrain already down behaves differently, and without this line a terminal
-  // found disconnected afterwards looks like something the run did.
-  if (target === "ntr") await noteJbrainAtStart(run, serial);
-  if (liveLog) {
-    try { await startLogcat(liveLog.serial, liveLog.pkg); } catch { /* non-fatal */ }
-  }
-  // Clear the tested app's data/cache and relaunch it after every test, not just
-  // at the end of the whole run — a leftover session between tests is what leaves
-  // the mini screen showing "JBRAIN NOT CONNECTED" on the next one.
-  const clearCacheAfterEachTest = target === "ntr";
+  // Every target the run has touched stays open until the run ends. A flow that
+  // hops terminal -> POS -> terminal would otherwise lose the POS session on the
+  // way back: closing the web driver closes the Guacamole tab with it.
+  const drivers = new Map();
+  let driver = null; // the most recently used one — what end-of-run reporting reads
+
+  const releaseDrivers = async () => {
+    for (const d of drivers.values()) {
+      try { await d.endRun?.(); } catch { /* ignore */ }
+    }
+    drivers.clear();
+    driver = null;
+  };
+
+  const driverFor = async (t) => {
+    if (drivers.has(t)) return (driver = drivers.get(t));
+    driver = createDriver({ target: t, serial });
+    drivers.set(t, driver);
+    // Prepare the target before its flows execute. NTR: collapse any notification
+    // shade and reset the log buffer. Web: launch the browser. Clearing the buffer
+    // (`adb logcat -c`) also ends any concurrent `adb logcat` reader, which would
+    // silently kill a live Logs-tab stream exactly when a run starts — the moment
+    // you most want to watch it. Restart it afterwards.
+    await driver.beginRun();
+    if (t === "ntr") {
+      // Read the JBrain link before the run touches anything. A test that ran with
+      // the lane's JBrain already down behaves differently, and without this line a
+      // terminal found disconnected afterwards looks like something the run did.
+      await noteJbrainAtStart(run, serial);
+      if (liveLog) {
+        try { await startLogcat(liveLog.serial, liveLog.pkg); } catch { /* non-fatal */ }
+      }
+    }
+    return driver;
+  };
   try {
 
   // Resolve reusable screen definitions once for expectScreen assertions.
@@ -1532,16 +1724,27 @@ async function executeRun(run, flows, serial, target = "ntr") {
     }
 
     run.items[idx].status = "running";
+    run.items[idx].startedAt = new Date().toISOString();
     emit(run, "item-start", { index: idx, name: flow.name });
 
+    // Per-test evidence folder: runs/<runId>/artifacts/<NN>-<test>/ (failure.png,
+    // report.json, report.txt). Created only when something is written into it.
+    const artifactDir = artifactRel(idx, run.items[idx].name || flow.name);
+    let failure = null;
+    let rec = null; // Android screen recording for this test (server/video.js)
     const ctx = {
       appId: flow.appId,
       runDir,
+      artifactDir,
       urlBase: `/runs/${run.id}`,
       screens: screenMap,
       vars: {},
-      emit: (ev, data) => emit(run, ev, { ...data, itemIndex: idx }),
+      emit: (ev, data) => {
+        if (ev === "failure") failure = data;
+        emit(run, ev, { ...data, itemIndex: idx });
+      },
       isCancelled: () => run.cancelRequested,
+      driverFor, // a screen may name its own target — see engine.js
     };
 
     let result;
@@ -1580,60 +1783,60 @@ async function executeRun(run, flows, serial, target = "ntr") {
       run.items[idx].vars = Object.fromEntries(
         Object.entries(ctx.vars).map(([k, val]) => [k, secretNames.has(k) ? "••••••••" : val])
       );
-      result = await runFlow(flow, driver, ctx);
+      const drv = await driverFor(flow.target || "ntr");
+      if ((flow.target || "ntr") === "ntr" && serial && process.env.NTR_VIDEO !== "0") {
+        try { rec = startRecording(serial, artifactDir, (m) => console.warn("  " + m)); } catch (e) { console.warn(`  video: ${e.message}`); }
+      }
+      result = await runFlow(flow, drv, ctx);
     } catch (e) {
       result = { status: "failed", error: e.message };
     }
     run.items[idx].status = result.status;
     run.items[idx].error = result.error || null;
-    if (result.status === "failed") anyFailed = true;
-    emit(run, "item-end", { index: idx, status: result.status, error: result.error || null });
-    emit(run, "log", { itemIndex: idx, index: -1, message: "test ended and oren is the king" });
-
-    // Reset the app between tests (see clearCacheAfterEachTest above). Best-effort:
-    // a failure here shouldn't take down the rest of the run.
-    if (clearCacheAfterEachTest && flow.appId) {
-      try {
-        emit(run, "log", {
-          itemIndex: idx, index: -1,
-          message: `Clearing ${flow.appId} data and cache, then reopening it`,
-        });
-        await driver.clearData(flow.appId); // pm clear wipes both data and cache in one call
-        await driver.launch(flow.appId);
-      } catch (e) {
-        emit(run, "log", { itemIndex: idx, index: -1, message: `Post-test data/cache clear or reopen failed: ${e.message}` });
+    run.items[idx].finishedAt = new Date().toISOString();
+    run.items[idx].durationMs = new Date(run.items[idx].finishedAt) - new Date(run.items[idx].startedAt);
+    if (result.status === "failed") {
+      anyFailed = true;
+      // The structured report: from the engine's failure event when there is one,
+      // else (variable setup, driver start) from the error alone.
+      let videoBytes = null, video = null, videoNote = rec ? null : "no video recorded for this test";
+      if (rec) {
+        const v = await stopRecording(rec, { keep: true, absDir: path.join(runDir, artifactDir), log: (m) => console.warn("  " + m) });
+        rec = null;
+        if (v?.file) { video = `${artifactDir}/${v.file}`; try { videoBytes = statSync(path.join(runDir, video)).size; } catch {} }
+        videoNote = v?.note || null;
+        if (v?.parts) videoNote += " (" + v.parts.map((p) => `${artifactDir}/${p}`).join(", ") + ")";
       }
+      const f = buildFailure(run, idx, { ...(failure || { error: result.error }), artifactDir, video, videoNote, videoBytes });
+      run.items[idx].failure = f;
+      try { await writeFailureReport(runDir, f); } catch (e) { console.warn(`  failure report not written: ${e.message}`); }
+      emit(run, "failure-report", { index: idx, itemIndex: idx, failure: f });
     }
+    if (rec) { stopRecording(rec, { keep: false }).catch(() => {}); rec = null; } // passed: discard video
+    emit(run, "item-end", {
+      index: idx,
+      status: result.status,
+      error: result.error || null,
+      durationMs: run.items[idx].durationMs,
+    });
+    emit(run, "log", { itemIndex: idx, index: -1, message: "test ended and oren is the king" });
   }
 
   run.status = run.cancelRequested ? "stopped" : anyFailed ? "failed" : "passed";
   run.finishedAt = new Date().toISOString();
 
-  // Pull error-level logcat produced during the run and group by error so the
-  // results show, per distinct error, how many times it occurred. Emitted before
-  // run-end so it's attached to the run when the client refetches on run-end.
-  try {
-    const grouped = groupLogErrors(await driver.collectErrors());
-    run.logErrors = grouped;
-    emit(run, "log-errors", {
-      groups: grouped,
-      total: grouped.reduce((n, g) => n + g.count, 0),
-      unique: grouped.length,
-    });
-  } catch {
-    run.logErrors = [];
-  }
-
   emit(run, "run-end", { status: run.status });
 
-  // Show the result on the target itself (NTR: notification shade; web: no-op).
-  const passed = run.items.filter((i) => i.status === "passed").length;
-  const total = run.items.length;
-  const title =
-    run.status === "passed" ? "✓ Test PASSED" : run.status === "stopped" ? "■ Test STOPPED" : "✗ Test FAILED";
-  const names = [...new Set(flows.map((f) => f.name))].join(", ");
-  const body = total > 1 ? `${passed}/${total} passed — ${names}` : names;
-  await driver.notify(title, body);
+  // The results live in the web UI — the terminal is left on the keypad, not covered
+  // by a result notification.
+
+  // Mail the result out (Settings > Email; no SMTP URL or recipient = no mail).
+  // Best-effort: a dead mail server must never fail the run.
+  // Settings > Email mode: "preview" (default) only writes runs/<id>/email-preview.html;
+  // "send" also mails it to Email to.
+  deliverRunEmail(run, runDir)
+    .then((r) => r.sent ? console.log(`  mailed run ${run.id} result`) : r.previewFile && console.log(`  email preview: ${r.previewFile}`))
+    .catch((e) => console.warn(`  run ${run.id}: e-mail failed — ${e.message}`));
 
   // Persist a summary for history across restarts.
   try {
@@ -1655,9 +1858,9 @@ async function executeRun(run, flows, serial, target = "ntr") {
   }
   } finally {
     clearTimeout(watchdog);
-    // Release the target (web: close the browser so headed Chrome never leaks
-    // between runs). NTR has no teardown, so endRun is optional.
-    try { await driver.endRun?.(); } catch { /* ignore */ }
+    // Release every target the run opened (web: close the browser so headed
+    // Chrome never leaks between runs). NTR has no teardown, so endRun is optional.
+    try { await releaseDrivers(); } catch { /* ignore */ }
   }
 }
 
@@ -1683,7 +1886,10 @@ server.listen(PORT, HOST, () => {
   else console.log("");
   // Re-attach paired terminals over the network, and keep re-attaching them when
   // a unit reboots or the Wi-Fi drops, so a cable is never needed after pairing.
+  const keepAliveSec = Number(settings.get("keepAliveSec")) || 0;
   wireless.startAutoReconnect({
+    intervalMs: keepAliveSec ? Math.max(5, keepAliveSec) * 1000 : 20000,
+    pingDevices: keepAliveSec > 0,
     onReconnect: (serials) => {
       console.log(`  wireless: reconnected ${serials.join(", ")}`);
       broadcast({ type: "wireless-reconnected", serials });

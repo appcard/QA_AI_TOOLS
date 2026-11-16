@@ -1,0 +1,238 @@
+{
+  "id": "mini-go-remote-support-code",
+  "name": "Mini - Go Remote shows a support code",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "folderId": "mini-site",
+  "variables": [],
+  "screens": [
+    {
+      "name": "Mini Welcome",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_view_provisioning_no",
+          "wait": 2000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/back",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "timeout": 10000
+        }
+      ]
+    },
+    {
+      "name": "Setup Overlay",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+          "wait": 2500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_go_remote",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "value": "Go Remote"
+        }
+      ]
+    },
+    {
+      "name": "Go Remote",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/mini_go_remote",
+          "wait": 4000
+        }
+      ]
+    },
+    {
+      "name": "Enable Remote Support",
+      "optional": true,
+      "optionalTimeout": 10000,
+      "presentWhen": {
+        "by": "id",
+        "value": "com.android.settings:id/main_switch_bar"
+      },
+      "steps": [
+        {
+          "type": "assertVisible",
+          "value": "Use Terminal"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Allows remote support"
+        },
+        {
+          "type": "tapId",
+          "value": "com.android.settings:id/main_switch_bar",
+          "wait": 2500
+        },
+        {
+          "type": "waitForText",
+          "value": "Allow Terminal to have full control",
+          "timeout": 10000
+        },
+        {
+          "type": "tapId",
+          "value": "com.android.settings:id/permission_enable_allow_button",
+          "wait": 3000
+        }
+      ]
+    },
+    {
+      "name": "Support Code",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/cobrowse_code",
+          "timeout": 30000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/cobrowse_code",
+          "pattern": "^\\d{3}-\\d{3}$"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Provide this code to your support agent to begin screen sharing."
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad"
+        },
+        {
+          "type": "screenshot",
+          "name": "go-remote-support-code"
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-09-10T11:34:15.891Z",
+  "steps": [
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 20000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_view_provisioning_no",
+      "wait": 2000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/back",
+      "wait": 2000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "timeout": 10000,
+      "screen": "Mini Welcome"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_view_welcome_provisioning_button",
+      "wait": 2500,
+      "screen": "Setup Overlay"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_go_remote",
+      "timeout": 10000,
+      "screen": "Setup Overlay"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Go Remote",
+      "screen": "Setup Overlay"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/mini_go_remote",
+      "wait": 4000,
+      "screen": "Go Remote"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Use Terminal",
+      "screen": "Enable Remote Support"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Allows remote support",
+      "screen": "Enable Remote Support"
+    },
+    {
+      "type": "tapId",
+      "value": "com.android.settings:id/main_switch_bar",
+      "wait": 2500,
+      "screen": "Enable Remote Support"
+    },
+    {
+      "type": "waitForText",
+      "value": "Allow Terminal to have full control",
+      "timeout": 10000,
+      "screen": "Enable Remote Support"
+    },
+    {
+      "type": "tapId",
+      "value": "com.android.settings:id/permission_enable_allow_button",
+      "wait": 3000,
+      "screen": "Enable Remote Support"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/cobrowse_code",
+      "timeout": 30000,
+      "screen": "Support Code"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/cobrowse_code",
+      "pattern": "^\\d{3}-\\d{3}$",
+      "screen": "Support Code"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Provide this code to your support agent to begin screen sharing.",
+      "screen": "Support Code"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "screen": "Support Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "go-remote-support-code",
+      "screen": "Support Code"
+    }
+  ]
+}
