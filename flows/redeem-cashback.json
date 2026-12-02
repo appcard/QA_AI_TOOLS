@@ -1,0 +1,335 @@
+{
+  "name": "Redeem cashback",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "cashback",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001"
+    },
+    {
+      "name": "cashbackAmount",
+      "value": "1"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Tap cashback card",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_cash_back_item_text",
+          "timeout": 20000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_cash_back_item_reward_value",
+          "pattern": "^\\$\\d[\\d,]*\\.\\d\\d$"
+        },
+        {
+          "type": "screenshot",
+          "name": "main-screen-before-cashback"
+        },
+        {
+          "type": "tapText",
+          "value": "Cash Back Value",
+          "exact": true,
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Enter cashback amount (mini)",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_cash_back_available_balance",
+          "timeout": 15000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_cash_back_value",
+          "pattern": "Pts\\. = \\$"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_view_input_negative"
+        },
+        {
+          "type": "screenshot",
+          "name": "cashback-balance-and-mini-keypad"
+        },
+        {
+          "type": "enterNumber",
+          "value": "{{cashbackAmount}}"
+        },
+        {
+          "type": "tap",
+          "x": 400,
+          "y": 289,
+          "mini": true,
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Confirm cashback (mini)",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/mini_view_redeem_cash_back_value",
+          "timeout": 10000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/mini_view_redeem_cash_back_value",
+          "pattern": "^Add \\$\\d[\\d,]*\\.\\d\\d discount"
+        },
+        {
+          "type": "screenshot",
+          "name": "cashback-confirm-screen"
+        },
+        {
+          "type": "tapText",
+          "value": "Confirm",
+          "exact": true,
+          "wait": 200
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_title",
+          "timeout": 8000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_title",
+          "pattern": "^You redeemed \\$\\d"
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Equivalent to"
+        },
+        {
+          "type": "screenshot",
+          "name": "cashback-redeemed"
+        }
+      ]
+    },
+    {
+      "name": "Back on rewards",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_cash_back_item_text",
+          "timeout": 20000
+        },
+        {
+          "type": "assertMatches",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_cash_back_item_reward_value",
+          "pattern": "^\\$\\d[\\d,]*\\.\\d\\d$"
+        },
+        {
+          "type": "screenshot",
+          "name": "rewards-after-cashback"
+        }
+      ]
+    }
+  ],
+  "id": "redeem-cashback",
+  "createdAt": "2026-12-02T06:45:15.351Z",
+  "updatedAt": "2026-12-02T07:55:52.147Z",
+  "description": "Scope: a member redeems part of their cash-back balance; the cashier enters the amount on the mini screen.\nCovers: logs in with {{phone}}, skips the featured coupon, checks the Cash Back Value card shows a $ balance and taps it; checks the main screen shows the available balance (Pts. = $) and the mini screen shows the amount keypad; enters ${{cashbackAmount}} on the mini keypad and presses its enter key; checks the mini shows \"Add $X discount to the cart\" and taps Confirm; checks \"You redeemed $X / Equivalent to N points\" and the return to the rewards screen.\nNot covered: the amount on a POS sale, amounts above the balance, Back on either screen. Each run spends {{cashbackAmount}} dollars of the member's points.",
+  "approved": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_cash_back_item_text",
+      "timeout": 20000,
+      "screen": "Tap cashback card"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_cash_back_item_reward_value",
+      "pattern": "^\\$\\d[\\d,]*\\.\\d\\d$",
+      "screen": "Tap cashback card"
+    },
+    {
+      "type": "screenshot",
+      "name": "main-screen-before-cashback",
+      "screen": "Tap cashback card"
+    },
+    {
+      "type": "tapText",
+      "value": "Cash Back Value",
+      "exact": true,
+      "wait": 2000,
+      "screen": "Tap cashback card"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_cash_back_available_balance",
+      "timeout": 15000,
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_cash_back_value",
+      "pattern": "Pts\\. = \\$",
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_view_input_negative",
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "screenshot",
+      "name": "cashback-balance-and-mini-keypad",
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{cashbackAmount}}",
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "tap",
+      "x": 400,
+      "y": 289,
+      "mini": true,
+      "wait": 2000,
+      "screen": "Enter cashback amount (mini)"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/mini_view_redeem_cash_back_value",
+      "timeout": 10000,
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/mini_view_redeem_cash_back_value",
+      "pattern": "^Add \\$\\d[\\d,]*\\.\\d\\d discount",
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "screenshot",
+      "name": "cashback-confirm-screen",
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "tapText",
+      "value": "Confirm",
+      "exact": true,
+      "wait": 200,
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_title",
+      "timeout": 8000,
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_title",
+      "pattern": "^You redeemed \\$\\d",
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Equivalent to",
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "screenshot",
+      "name": "cashback-redeemed",
+      "screen": "Confirm cashback (mini)"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_cash_back_item_text",
+      "timeout": 20000,
+      "screen": "Back on rewards"
+    },
+    {
+      "type": "assertMatches",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_cash_back_item_reward_value",
+      "pattern": "^\\$\\d[\\d,]*\\.\\d\\d$",
+      "screen": "Back on rewards"
+    },
+    {
+      "type": "screenshot",
+      "name": "rewards-after-cashback",
+      "screen": "Back on rewards"
+    }
+  ]
+}

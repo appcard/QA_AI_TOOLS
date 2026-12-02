@@ -1,0 +1,243 @@
+{
+  "name": "Missed Coupon on POS Sale",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "coupons",
+  "tags": [],
+  "variables": [
+    {
+      "name": "item",
+      "value": "10003"
+    },
+    {
+      "name": "roundUpCode",
+      "value": "111160"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Missed Coupon",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_alert_overlay",
+          "timeout": 30000
+        },
+        {
+          "type": "screenshot",
+          "name": "ntr-missed-coupon"
+        }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-enter"
+        }
+      ]
+    },
+    {
+      "name": "POS - Round Up Code",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{roundUpCode}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-round-up"
+        }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize Sale",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
+      ]
+    }
+  ],
+  "id": "missed-coupon-on-pos-sale",
+  "createdAt": "2026-11-30T08:10:24.203Z",
+  "updatedAt": "2026-11-30T08:13:49.665Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_alert_overlay",
+      "timeout": 30000,
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "screenshot",
+      "name": "ntr-missed-coupon",
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-enter",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "inputText",
+      "value": "{{roundUpCode}}",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-round-up",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize Sale"
+    }
+  ]
+}

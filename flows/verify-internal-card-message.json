@@ -1,0 +1,81 @@
+{
+  "name": "Verify internal card message",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "internal-card",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300050"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Verify internal card message",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Internal Card",
+          "timeout": 20000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_root"
+        },
+        {
+          "type": "screenshot",
+          "name": "main-screen-internal-card"
+        }
+      ]
+    }
+  ],
+  "id": "verify-internal-card-message",
+  "createdAt": "2026-12-02T09:02:16.752Z",
+  "updatedAt": "2026-12-02T09:18:25.951Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForText",
+      "value": "Internal Card",
+      "timeout": 20000,
+      "screen": "Verify internal card message"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "screen": "Verify internal card message"
+    },
+    {
+      "type": "screenshot",
+      "name": "main-screen-internal-card",
+      "screen": "Verify internal card message"
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "name": "Redeem points catalog item on POS",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "points-catalog",
+  "tags": [
+    "e2e"
+  ],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300000"
+    },
+    {
+      "name": "item",
+      "value": "10005"
+    },
+    {
+      "name": "approveX",
+      "value": "620"
+    },
+    {
+      "name": "approveY",
+      "value": "116"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login and redeem points catalog",
+      "includeFlow": "login-and-redeem-points-catalog-and-reward",
+      "optionalScreens": [
+        "Featured Coupon",
+        "Redeem a reward"
+      ],
+      "steps": []
+    },
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
+      ]
+    },
+    {
+      "name": "POS - Approve Redeem",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "ms": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-redeem-modal"
+        },
+        {
+          "type": "tap",
+          "x": "{{approveX}}",
+          "y": "{{approveY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-redeem-approved"
+        }
+      ]
+    },
+    {
+      "name": "POS - Verify Discount",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "screenshot",
+          "name": "pos-discount-applied"
+        }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-continue"
+        }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
+      ]
+    }
+  ],
+  "id": "redeem-points-catalog-item-on-pos",
+  "createdAt": "2026-11-30T09:07:35.030Z",
+  "updatedAt": "2026-11-30T09:15:59.591Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "wait",
+      "ms": 2000,
+      "screen": "POS - Approve Redeem"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-redeem-modal",
+      "screen": "POS - Approve Redeem"
+    },
+    {
+      "type": "tap",
+      "x": "{{approveX}}",
+      "y": "{{approveY}}",
+      "wait": 3000,
+      "screen": "POS - Approve Redeem"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-redeem-approved",
+      "screen": "POS - Approve Redeem"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-discount-applied",
+      "screen": "POS - Verify Discount"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-continue",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize"
+    }
+  ]
+}

@@ -19,6 +19,7 @@
 //     forceStop(appId)            hard-stop the app (web: no-op)
 //     clearData(appId)            stop the app and wipe its storage/cache (optional)
 //     currentContext()           -> string|null   foreground package / current url
+//     readAppLog()               -> string        the app's own log lines (ntr only, optional)
 //   Run lifecycle & reporting (best-effort; never throw)
 //     beginRun()                  prepare the target before a run's flows execute
 import * as adb from "./adb.js";
@@ -75,6 +76,10 @@ function createNtrDriver({ serial }) {
     // What the target is "showing" now — the foreground package on Android.
     currentContext() {
       return adb.currentPackage(serial);
+    },
+    // The terminal app's log lines (provisioning reads its device id from them).
+    readAppLog() {
+      return adb.appLog(serial);
     },
 
     // --- run lifecycle & reporting (best-effort) ---

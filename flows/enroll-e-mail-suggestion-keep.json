@@ -1,0 +1,261 @@
+{
+  "name": "Enroll - E-mail suggestion: Keep",
+  "appId": "com.appcard.androidterminal",
+  "tags": [],
+  "description": "Scope: the e-mail domain-suggestion modal during enrollment, choosing \"Keep\".\nCovers: phone entry and confirm, typing an e-mail with a misspelled domain, the modal's text and buttons (domain warning, Update To with @gmail.com, Keep, the typed address, Edit E-mail Address), then checks that the modal closes and enrollment moves on to the first and last name screen.\nNot covered: the rest of enrollment after this screen; the two other choices (each has its own flow).",
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "gmail.co"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Approve Phone Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Add E-mail",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_email_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Enter E-mail Address"
+        },
+        {
+          "type": "inputText",
+          "value": "{{email}}"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_email_confirm"
+        }
+      ]
+    },
+    {
+      "name": "Suggestion Modal",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "value": "The domain for the e-mail address you entered appears to be incorrect"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Update To"
+        },
+        {
+          "type": "assertVisible",
+          "value": "@gmail.com"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Keep"
+        },
+        {
+          "type": "assertVisible",
+          "value": "{{email}}",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "value": "Edit E-mail Address"
+        },
+        {
+          "type": "screenshot",
+          "name": "email-suggestion-modal"
+        }
+      ]
+    },
+    {
+      "name": "Chose Keep",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Keep",
+          "exact": true
+        },
+        {
+          "type": "waitForText",
+          "value": "Please fill in your first and last name",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tv_edit_email_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/tvTitle"
+        },
+        {
+          "type": "screenshot",
+          "name": "after-keep"
+        }
+      ]
+    }
+  ],
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Use this number",
+      "screen": "Approve Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Confirm",
+      "screen": "Approve Phone Number"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_email_title",
+      "timeout": 20000,
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Enter E-mail Address",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "inputText",
+      "value": "{{email}}",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_email_confirm",
+      "screen": "Add E-mail"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+      "timeout": 15000,
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "The domain for the e-mail address you entered appears to be incorrect",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Update To",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "@gmail.com",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Keep",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "{{email}}",
+      "exact": true,
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Edit E-mail Address",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "screenshot",
+      "name": "email-suggestion-modal",
+      "screen": "Suggestion Modal"
+    },
+    {
+      "type": "tapText",
+      "value": "Keep",
+      "exact": true,
+      "screen": "Chose Keep"
+    },
+    {
+      "type": "waitForText",
+      "value": "Please fill in your first and last name",
+      "timeout": 15000,
+      "screen": "Chose Keep"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tv_edit_email_title",
+      "screen": "Chose Keep"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/tvTitle",
+      "screen": "Chose Keep"
+    },
+    {
+      "type": "screenshot",
+      "name": "after-keep",
+      "screen": "Chose Keep"
+    }
+  ],
+  "id": "enroll-e-mail-suggestion-keep",
+  "createdAt": "2026-11-29T09:56:56.562Z",
+  "updatedAt": "2026-11-29T09:56:56.562Z"
+}

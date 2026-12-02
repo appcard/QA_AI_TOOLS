@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { findNode, findNodeAtPoint, nodeExists, treeSignature, describeMiniScreen, jbrainState, miniSnapshot, miniSummary } from "./ui-tree.js";
 import { readMini } from "./mini-read.js";
 import { humanize } from "../public/step-sentence.js";
+import { checkDeviceBranch, provisionDevice, varIsSet } from "./provisioning.js";
 
 const KEYCODES = {
   back: 4,
@@ -49,7 +50,12 @@ function flattenSteps(flow) {
       const steps = (sc.steps || []).map(tag);
       const pre = waitStepFor(sc);
       const guard = guardStepFor(sc);
-      return [...(pre ? [tag(pre)] : []), ...(guard ? [tag(guard)] : []), ...steps];
+      // `runIf` names a run variable: the screen runs only when it is set ("!name" =
+      // only when it isn't). E.g. the code-entry screens after a provisionDevice step
+      // that skipped because the terminal was already on the branch. Checked before
+      // the screen's own wait, which would otherwise wait for a screen never coming.
+      const cond = sc.runIf ? { type: "screenGuard", runIf: sc.runIf, screenName: sc.name } : null;
+      return [...(cond ? [tag(cond)] : []), ...(pre ? [tag(pre)] : []), ...(guard ? [tag(guard)] : []), ...steps];
     });
   }
   return Array.isArray(flow.steps) ? flow.steps : [];
@@ -202,7 +208,10 @@ export async function runFlow(flow, driver, ctx) {
     // loop's job.
     if (step.type === "screenGuard") {
       const log = (m) => emit("log", { index: i, message: m, screen: "main" });
-      const shown = await optionalScreenShown(step, cur, ctx, cache, log);
+      const shown = step.runIf
+        ? varIsSet(ctx.vars, step.runIf)
+        : await optionalScreenShown(step, cur, ctx, cache, log);
+      if (step.runIf) log(`"${step.screenName}" runs only if ${step.runIf} is set — ${shown ? "it is" : "it isn't"}`);
       emit("step-end", { index: i, status: "passed" });
       if (!shown) {
         let skipped = 0;
@@ -524,8 +533,14 @@ async function runStep(step, driver, index, ctx, cache) {
       // inside a remote-desktop canvas and can only be hit by coordinate.
       const x = Number(step.x), y = Number(step.y);
       if (Number.isNaN(x) || Number.isNaN(y)) throw new Error(`tap needs numeric x/y (got ${step.x}, ${step.y})`);
-      log(`Tap (${x}, ${y})`);
-      await driver.tap(x, y);
+      if (step.mini && driver.clickNode) {
+        // The mini panel takes no touches (see deliverTap); click whatever sits there.
+        log(`Click (${x}, ${y}) on the mini screen (accessibility click)`, "mini");
+        await driver.clickNode({ by: "at", value: `${Math.round(x)},${Math.round(y)}` });
+      } else {
+        log(`Tap (${x}, ${y})`);
+        await driver.tap(x, y);
+      }
       await sleep(step.wait ?? WAIT_TAP);
       invalidate(); // raw taps carry no element info — assume the screen may change
       return;
@@ -630,7 +645,7 @@ async function runStep(step, driver, index, ctx, cache) {
     case "inputText": {
       // A secret step (e.g. a password) never echoes its value into the run log.
       log(`Type "${step.secret ? "••••••••" : step.value}"`);
-      await driver.inputText(step.value ?? "");
+      await driver.inputText(step.value ?? "", step.replace ? { replace: true } : undefined);
       await sleep(step.wait ?? WAIT_INPUT);
       return;
     }
@@ -643,8 +658,11 @@ async function runStep(step, driver, index, ctx, cache) {
         if (!/\d/.test(ch)) continue; // ignore separators like - or spaces
         const node = await resolveNode(driver, { by: "text", value: ch }, cache);
         if (!node) throw new Error(`Keypad digit "${ch}" not found on screen`);
-        if (!logged) { log(`Enter number ${value}`, node.screen); warnIfMiniTarget(node, log, cache); logged = true; }
-        await driver.tap(node.center.x, node.center.y);
+        if (!logged) { log(`Enter number ${value}`, node.screen); if (!(node.screen === "mini" && driver.clickNode)) warnIfMiniTarget(node, log, cache); logged = true; }
+        // A keypad on the mini panel (the cash-back amount) takes no touches: click
+        // the key by its position — by text, "2" would also match an entry of "20".
+        if (node.screen === "mini" && driver.clickNode) await driver.clickNode({ by: "at", value: `${node.center.x},${node.center.y}` });
+        else await driver.tap(node.center.x, node.center.y);
         await sleep(step.wait ?? WAIT_TAP);
       }
       if (!logged) log(`Enter number ${value}`); // no digits in the value
@@ -770,6 +788,17 @@ async function runStep(step, driver, index, ctx, cache) {
       const { mini, miniNote } = await captureMini(driver, cache);
       log(`A/B "${label}": variant ${variantId}${miniLabel(mini)}`);
       emit("ab-capture", { index, label, variantId, url: `${ctx.urlBase}/${file}`, mini, miniNote });
+      return;
+    }
+    case "checkDeviceBranch": {
+      // Which branch the terminal's device record is on (see server/provisioning.js).
+      await checkDeviceBranch(step, driver, ctx, log);
+      invalidate(); // "current"/"relaunch" may have restarted the app
+      return;
+    }
+    case "provisionDevice": {
+      await provisionDevice(step, driver, ctx, log);
+      invalidate();
       return;
     }
     default:

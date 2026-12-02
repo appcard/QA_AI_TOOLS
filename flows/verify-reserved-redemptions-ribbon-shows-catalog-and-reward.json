@@ -1,0 +1,271 @@
+{
+  "name": "Verify reserved redemptions ribbon shows catalog and reward",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "reserve-redeem",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300008"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Rewards Tab",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 15000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        }
+      ]
+    },
+    {
+      "name": "Verify redeemed ribbon",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "timeout": 30000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "REDEEMED THIS TRANSACTION"
+        },
+        {
+          "type": "screenshot",
+          "name": "redeemed-ribbon-visible"
+        }
+      ]
+    },
+    {
+      "name": "Open ribbon and verify reserved items",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_title",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Undo Redemption",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Tap To Undo",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "PTS.",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_reward_limit"
+        },
+        {
+          "type": "screenshot",
+          "name": "reserved-items-catalog-and-reward"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_close",
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Validate ribbon still present",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_undo_panel"
+        },
+        {
+          "type": "screenshot",
+          "name": "ribbon-still-present-after-dialog-close"
+        }
+      ]
+    }
+  ],
+  "id": "verify-reserved-redemptions-ribbon-shows-catalog-and-reward",
+  "createdAt": "2026-11-30T09:34:47.007Z",
+  "updatedAt": "2026-11-30T09:59:15.366Z",
+  "description": "Scope: a member who already has a points-catalog item and a reward reserved in the current transaction sees them behind the green REDEEMED THIS TRANSACTION ribbon.\nCovers: logs in with {{phone}}, skips the featured coupon, opens Rewards, checks the green ribbon shows, taps it, checks the Undo Redemption dialog lists the reserved items — a points-catalog item (PTS.) and a reward (per-transaction limit) — then taps Cancel and checks the ribbon is still there.\nNot covered: making the reservations (run a redeem test first), undoing them, the count on the ribbon.",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 15000,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "timeout": 30000,
+      "screen": "Verify redeemed ribbon"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "REDEEMED THIS TRANSACTION",
+      "screen": "Verify redeemed ribbon"
+    },
+    {
+      "type": "screenshot",
+      "name": "redeemed-ribbon-visible",
+      "screen": "Verify redeemed ribbon"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "wait": 2000,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_title",
+      "timeout": 10000,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Undo Redemption",
+      "exact": true,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Tap To Undo",
+      "exact": true,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "PTS.",
+      "exact": true,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_reward_limit",
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "screenshot",
+      "name": "reserved-items-catalog-and-reward",
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_close",
+      "wait": 2000,
+      "screen": "Open ribbon and verify reserved items"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "timeout": 15000,
+      "screen": "Validate ribbon still present"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_undo_panel",
+      "screen": "Validate ribbon still present"
+    },
+    {
+      "type": "screenshot",
+      "name": "ribbon-still-present-after-dialog-close",
+      "screen": "Validate ribbon still present"
+    }
+  ]
+}

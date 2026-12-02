@@ -2,6 +2,8 @@
   "name": "Landline - Edit number",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the landline prompt after entering a phone number, choosing to change it.\nCovers: taps Edit number.\nNot covered: checking the keypad comes back, typing a new number.",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Landline",

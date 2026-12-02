@@ -2,7 +2,7 @@
   "name": "Network down",
   "appId": "com.appcard.androidterminal",
   "tags": [],
-  "description": "Drops the terminal's WireGuard tunnel (il_ntr_31) so the AppCard backend is unreachable while adb keeps working over Wi-Fi, checks the \"We're sorry / Service temporarily unavailable\" alert, then brings the tunnel back and checks the keypad returns. If a step fails between the two toggles the tunnel is LEFT DOWN — restore it by hand: open WireGuard on the terminal and switch il_ntr_31 back on.",
+  "description": "Drops and restores the terminal's WireGuard tunnel to test behavior during a network outage.",
   "screens": [
     {
       "name": "Terminal is online",
@@ -33,8 +33,7 @@
         },
         {
           "type": "tapText",
-          "value": "il_ntr_31",
-          "exact": true,
+          "value": "il_ntr_",
           "wait": 1500
         },
         {
@@ -97,8 +96,7 @@
         },
         {
           "type": "tapText",
-          "value": "il_ntr_31",
-          "exact": true,
+          "value": "il_ntr_",
           "wait": 1500
         },
         {
@@ -146,7 +144,9 @@
   "variables": [],
   "id": "network-down-2",
   "createdAt": "2026-09-15T13:47:05.735Z",
-  "updatedAt": "2026-09-15T13:47:05.735Z",
+  "updatedAt": "2026-11-29T07:48:24.496Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "waitForText",
@@ -173,8 +173,7 @@
     },
     {
       "type": "tapText",
-      "value": "il_ntr_31",
-      "exact": true,
+      "value": "il_ntr_",
       "wait": 1500,
       "screen": "Drop the VPN tunnel"
     },
@@ -238,8 +237,7 @@
     },
     {
       "type": "tapText",
-      "value": "il_ntr_31",
-      "exact": true,
+      "value": "il_ntr_",
       "wait": 1500,
       "screen": "Restore the VPN tunnel"
     },

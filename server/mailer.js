@@ -195,6 +195,7 @@ export function renderRunEmail(run, { imgSrc } = {}) {
     ["Run", run.id],
     ["Target", run.target || "ntr"],
     run.deviceSerial ? ["Device", run.deviceSerial] : null,
+    run.ntrVersion ? ["NTR version", run.ntrVersion] : null,
     ["Started", fmtWhen(run.startedAt)],
     run.repeat > 1 ? ["Repeat", `${run.repeat}x`] : null,
   ].filter(Boolean);

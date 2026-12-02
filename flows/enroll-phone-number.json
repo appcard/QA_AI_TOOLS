@@ -2,6 +2,8 @@
   "name": "Enroll - Phone Number",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the phone-number entry on the welcome keypad.\nCovers: types {{phone}} on the keypad and taps OK.\nNot covered: the landline prompt, invalid numbers, checking the screen that follows.",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "phone",

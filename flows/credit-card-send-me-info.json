@@ -2,6 +2,8 @@
   "name": "Credit Card - Send me info",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the credit-card offer screen during enrollment, accepting it.\nCovers: taps Send me info.\nNot covered: the offer's content, the confirmation that follows; declining it (see Credit Card - Not this time).",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Credit Card",

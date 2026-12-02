@@ -1,0 +1,220 @@
+{
+  "name": "Login with pin code – wrong then correct",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "regression",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300020"
+    },
+    {
+      "name": "wrongPin",
+      "value": "1113"
+    },
+    {
+      "name": "correctPin",
+      "value": "1111"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Pin Code Prompt",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Enter your pin code",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "pin-code-prompt"
+        }
+      ]
+    },
+    {
+      "name": "Wrong Pin",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{wrongPin}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        },
+        {
+          "type": "waitForText",
+          "value": "Enter your pin code",
+          "timeout": 10000
+        },
+        {
+          "type": "screenshot",
+          "name": "wrong-pin-rejected"
+        }
+      ]
+    },
+    {
+      "name": "Correct Pin",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{correctPin}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Coupons List",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "Coupons",
+          "exact": true
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+          "timeout": 10000
+        },
+        {
+          "type": "screenshot",
+          "name": "coupons-list-visible"
+        }
+      ]
+    }
+  ],
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForText",
+      "value": "Enter your pin code",
+      "timeout": 15000,
+      "screen": "Pin Code Prompt"
+    },
+    {
+      "type": "screenshot",
+      "name": "pin-code-prompt",
+      "screen": "Pin Code Prompt"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{wrongPin}}",
+      "screen": "Wrong Pin"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Wrong Pin"
+    },
+    {
+      "type": "waitForText",
+      "value": "Enter your pin code",
+      "timeout": 10000,
+      "screen": "Wrong Pin"
+    },
+    {
+      "type": "screenshot",
+      "name": "wrong-pin-rejected",
+      "screen": "Wrong Pin"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{correctPin}}",
+      "screen": "Correct Pin"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Correct Pin"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 15000,
+      "screen": "Coupons List"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "exact": true,
+      "screen": "Coupons List"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "timeout": 10000,
+      "screen": "Coupons List"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupons-list-visible",
+      "screen": "Coupons List"
+    }
+  ],
+  "id": "login-with-pin-code-wrong-then-correct-2",
+  "createdAt": "2026-11-29T14:22:35.032Z",
+  "updatedAt": "2026-11-29T14:22:35.032Z"
+}

@@ -1,9 +1,10 @@
 {
   "id": "encor-v14",
-  "name": "Encor v14",
+  "name": "Login to teleport and open Encor v14",
   "target": "web",
   "appId": "",
   "tags": [],
+  "description": "Scope: signs in to AppCard Teleport in the browser and opens the remote desktop through Guacamole, then opens the Encor v14 POS connection.\nActs as a basic test for combining NTR and Teleport testing.",
   "folderId": "pos-connection",
   "variables": [
     {
@@ -26,6 +27,10 @@
     {
       "name": "connection",
       "value": "Prep-Encor-VM-Client-Lane-11-v14"
+    },
+    {
+      "name": "connectionFilter",
+      "value": "Lane-11-v14"
     }
   ],
   "screens": [
@@ -48,36 +53,16 @@
       ]
     },
     {
-      "name": "Sign Out If Already Signed In",
+      "name": "Sign In With A Passkey",
       "optional": true,
-      "optionalTimeout": 8000,
+      "optionalTimeout": 10000,
       "presentWhen": [
         {
           "by": "text",
-          "value": "Access Management",
+          "value": "SIGN IN WITH A PASSKEY",
           "exact": true
         }
       ],
-      "steps": [
-        {
-          "type": "tapText",
-          "value": "{{avatarInitial}}",
-          "exact": true
-        },
-        {
-          "type": "tapText",
-          "value": "Logout",
-          "exact": true
-        },
-        {
-          "type": "waitForUrl",
-          "value": "/web/login",
-          "timeout": 30000
-        }
-      ]
-    },
-    {
-      "name": "Sign In With A Passkey",
       "steps": [
         {
           "type": "waitForText",
@@ -167,7 +152,8 @@
         },
         {
           "type": "inputText",
-          "value": "{{guacUser}}"
+          "value": "{{guacUser}}",
+          "replace": true
         },
         {
           "type": "tapDesc",
@@ -177,7 +163,8 @@
         {
           "type": "inputText",
           "value": "{{guacPass}}",
-          "secret": true
+          "secret": true,
+          "replace": true
         },
         {
           "type": "tapText",
@@ -198,6 +185,25 @@
     {
       "name": "Open Connection",
       "steps": [
+        {
+          "type": "waitForText",
+          "value": "Filter",
+          "exact": true,
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "Filter",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{connectionFilter}}"
+        },
+        {
+          "type": "wait",
+          "ms": 2000
+        },
         {
           "type": "waitForText",
           "value": "{{connection}}",
@@ -221,7 +227,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-16T12:15:21.212Z",
+  "updatedAt": "2026-12-02T11:42:12.538Z",
+  "approved": true,
+  "buildingBlock": true,
   "steps": [
     {
       "type": "launchApp",
@@ -232,24 +240,6 @@
       "type": "launchApp",
       "appId": "{{loginUrl}}",
       "screen": "Go To Teleport Login"
-    },
-    {
-      "type": "tapText",
-      "value": "{{avatarInitial}}",
-      "exact": true,
-      "screen": "Sign Out If Already Signed In"
-    },
-    {
-      "type": "tapText",
-      "value": "Logout",
-      "exact": true,
-      "screen": "Sign Out If Already Signed In"
-    },
-    {
-      "type": "waitForUrl",
-      "value": "/web/login",
-      "timeout": 30000,
-      "screen": "Sign Out If Already Signed In"
     },
     {
       "type": "waitForText",
@@ -329,6 +319,7 @@
     {
       "type": "inputText",
       "value": "{{guacUser}}",
+      "replace": true,
       "screen": "Guacamole Login"
     },
     {
@@ -341,6 +332,7 @@
       "type": "inputText",
       "value": "{{guacPass}}",
       "secret": true,
+      "replace": true,
       "screen": "Guacamole Login"
     },
     {
@@ -353,6 +345,29 @@
       "type": "wait",
       "ms": 5000,
       "screen": "Remote Desktop"
+    },
+    {
+      "type": "waitForText",
+      "value": "Filter",
+      "exact": true,
+      "timeout": 30000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "tapText",
+      "value": "Filter",
+      "exact": true,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "inputText",
+      "value": "{{connectionFilter}}",
+      "screen": "Open Connection"
+    },
+    {
+      "type": "wait",
+      "ms": 2000,
+      "screen": "Open Connection"
     },
     {
       "type": "waitForText",

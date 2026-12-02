@@ -2,6 +2,8 @@
   "name": "Mobile - Skip",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the mobile-number prompt, skipping it.\nCovers: taps Skip if the prompt is shown (the step is optional).\nNot covered: checking the screen that follows; entering a number (see Mobile - Enter & Confirm).",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Enter Mobile",

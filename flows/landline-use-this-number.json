@@ -2,6 +2,8 @@
   "name": "Landline - Use this number",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the landline prompt after entering a phone number, keeping it.\nCovers: taps Use this number.\nNot covered: checking the screen that follows.",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Landline",

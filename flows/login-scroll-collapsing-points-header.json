@@ -3,6 +3,7 @@
   "name": "(Scroll) Login and check the collapsing points header",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: the points header on the member screen collapses on scroll and comes back at the top.\nCovers: login by phone, clipping the featured coupon (if shown), Coupons tab; at the top the full header shows (Hi, greeting + points); after scrolling down only the small header with points shows; scrolling back up restores the full header.\nNot covered: whether the points number is correct, the same behaviour on the Rewards tab.",
   "folderId": "login-flows",
   "variables": [
     {
@@ -203,7 +204,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T08:04:44.864Z",
+  "updatedAt": "2026-11-29T08:08:22.968Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",

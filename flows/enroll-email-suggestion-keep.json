@@ -3,6 +3,7 @@
   "name": "Enroll - E-mail suggestion: Keep",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: the e-mail domain-suggestion modal during enrollment, choosing \"Keep\".\nCovers: phone entry and confirm, typing an e-mail with a misspelled domain, the modal's text and buttons (domain warning, Update To with @gmail.com, Keep, the typed address, Edit E-mail Address), then checks that the modal closes and enrollment moves on to the first and last name screen.\nNot covered: the rest of enrollment after this screen; the two other choices (each has its own flow).",
   "folderId": "user-enrollment",
   "variables": [
     {
@@ -136,7 +137,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T08:39:57.752Z",
+  "updatedAt": "2026-11-29T09:56:56.528Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",

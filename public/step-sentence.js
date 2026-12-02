@@ -48,8 +48,12 @@ export function stepSentence(s) {
     case "assertNotVisible": return `Check ${target()} is NOT on screen`;
     case "screenshot": return `Take a screenshot${s.name ? " — " + s.name : ""}`;
     case "abCapture": return `Capture for the A/B report${s.value ? " — " + s.value : ""}`;
+    case "checkDeviceBranch":
+      return `Check which branch the terminal is on${s.expectBranchId ? ` — must be branch ${s.expectBranchId}` : ""}${s.expectNotBranchId ? ` — must not be branch ${s.expectNotBranchId}` : ""}${s.mode === "wait" ? " (after it restarts)" : ""}`;
+    case "provisionDevice":
+      return `Provision the terminal to branch ${s.branchId || "?"}${s.jbrain ? " (JBrain)" : s.laneId ? `, lane ${s.laneId}` : ""} and get a code`;
     // Synthetic (engine-injected) step for an optional screen — never authored.
-    case "screenGuard": return `Is "${s.screenName}" showing?`;
+    case "screenGuard": return s.runIf ? `Run "${s.screenName}" only if ${s.runIf} is set?` : `Is "${s.screenName}" showing?`;
     default: return s.type;
   }
 }
@@ -94,6 +98,12 @@ const PHRASINGS = [
   [/^(\w+) requires an appId$/, (m) => `this flow's "${m[1]}" step doesn't say which app to act on`],
   [/^tap needs numeric x\/y/, () => "this flow's tap step has no valid screen coordinates"],
   [/^Invalid pattern \/(.*)\/: /, (m) => `this flow's pattern /${m[1]}/ isn't valid`],
+
+  // --- provisioning (server/provisioning.js) ---
+  [/^Expected the terminal on branch (\d+), but it is on branch (\d+)(.*)$/,
+    (m) => `the terminal should be on branch ${m[1]}, but it is on branch ${m[2]}${m[3]}`],
+  [/^Support Tool NG isn't answering/, () => "Support Tool NG isn't running — start it and sign in to preprod"],
+  [/^Support Tool NG has no (\w+) session/, (m) => `Support Tool NG isn't signed in to ${m[1]}`],
 ];
 
 /** One engine/adb error, in a sentence. Unrecognised messages pass through. */

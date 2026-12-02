@@ -2,6 +2,8 @@
   "name": "Mobile - Enter & Confirm",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the mobile-number prompt (shown after a landline number), entering one.\nCovers: types {{mobile}} and taps OK.\nNot covered: invalid numbers, checking the screen that follows; skipping it (see Mobile - Skip).",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "mobile",

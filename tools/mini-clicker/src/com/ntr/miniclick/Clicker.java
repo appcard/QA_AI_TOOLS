@@ -30,7 +30,12 @@ import java.util.List;
  * Usage (from adb):
  *   am instrument -w -e id <full:id/name> com.ntr.miniclick/.Clicker
  *   am instrument -w -e text "Settings"  com.ntr.miniclick/.Clicker
+ *   am instrument -w -e at 400,289       com.ntr.miniclick/.Clicker
  *   am instrument -w -e dump 1           com.ntr.miniclick/.Clicker
+ *
+ * `at x,y` clicks the innermost clickable node whose bounds hold that point — for
+ * mini-panel buttons that carry neither an id nor a label (icon-only ImageButtons
+ * such as the cash-back keypad's enter key).
  *
  * A click prints one line: OK | FAILED | NOT_FOUND | NOT_CLICKABLE | ERROR, followed
  * by the selector, so the caller can tell "the button refused the click" from "no
@@ -41,6 +46,10 @@ public class Clicker extends Instrumentation {
     /** How long to keep looking for the node before giving up. */
     private static final long FIND_TIMEOUT_MS = 10_000L;
     private static final long POLL_MS = 300L;
+    /** The mini panel's subtree inside the main window. */
+    private static final String MINI_ROOT_ID = "com.appcard.androidterminal:id/activity_main_mini_screen";
+    /** How long a dump waits for Android to hand over the window list. */
+    private static final long WINDOWS_TIMEOUT_MS = 3_000L;
 
     private Bundle args = new Bundle();
 
@@ -75,7 +84,9 @@ public class Clicker extends Instrumentation {
                 getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
         final String id = args.getString("id");
         final String text = args.getString("text");
-        if (id == null && text == null) return "ERROR no -e id or -e text given";
+        final String at = args.getString("at");
+        if (at != null) return clickAt(automation, at);
+        if (id == null && text == null) return "ERROR no -e id, -e text or -e at given";
         final String selector = id != null ? "id=" + id : "text=" + text;
 
         final long deadline = System.currentTimeMillis() + FIND_TIMEOUT_MS;
@@ -96,6 +107,47 @@ public class Clicker extends Instrumentation {
             Thread.sleep(POLL_MS);
         }
         return "NOT_FOUND " + selector;
+    }
+
+    /** Click the innermost clickable node under a screen point ("x,y"). */
+    private String clickAt(UiAutomation automation, String at) throws Exception {
+        final String selector = "at=" + at;
+        final String[] xy = at.split(",");
+        if (xy.length != 2) return "ERROR bad -e at (want x,y) " + selector;
+        final int x = Integer.parseInt(xy[0].trim()), y = Integer.parseInt(xy[1].trim());
+        final long deadline = System.currentTimeMillis() + FIND_TIMEOUT_MS;
+        while (System.currentTimeMillis() < deadline) {
+            AccessibilityNodeInfo root = automation.getRootInActiveWindow();
+            // Only the mini panel: it shares coordinates with the main screen's top
+            // strip, and a point there must never land on a main-screen view.
+            List<AccessibilityNodeInfo> mini = root == null ? null
+                    : root.findAccessibilityNodeInfosByViewId(MINI_ROOT_ID);
+            if (mini != null && !mini.isEmpty()) {
+                AccessibilityNodeInfo target = deepestClickableAt(mini.get(0), x, y);
+                if (target != null) {
+                    boolean ok = target.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    return (ok ? "OK " : "FAILED ") + selector;
+                }
+            }
+            Thread.sleep(POLL_MS);
+        }
+        return "NOT_FOUND " + selector;
+    }
+
+    /**
+     * Depth-first, later siblings first (they draw on top). Returns the deepest
+     * clickable node containing the point, so a button wins over the row around it.
+     */
+    private AccessibilityNodeInfo deepestClickableAt(AccessibilityNodeInfo n, int x, int y) {
+        if (n == null) return null;
+        Rect b = new Rect();
+        n.getBoundsInScreen(b);
+        if (!b.contains(x, y)) return null;
+        for (int i = n.getChildCount() - 1; i >= 0; i--) {
+            AccessibilityNodeInfo hit = deepestClickableAt(n.getChild(i), x, y);
+            if (hit != null) return hit;
+        }
+        return n.isClickable() && n.isVisibleToUser() ? n : null;
     }
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo root, String id, String text) {
@@ -128,8 +180,18 @@ public class Clicker extends Instrumentation {
     private String dump() throws Exception {
         final UiAutomation automation =
                 getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
-        List<AccessibilityWindowInfo> windows = new ArrayList<>(automation.getWindows());
-        if (windows.isEmpty()) {
+        // The window list is filled in a moment after the connection is made, so a
+        // read taken at once can find it empty (and no active root either) on a
+        // terminal that is showing a perfectly good screen. Wait for it to arrive.
+        List<AccessibilityWindowInfo> windows = new ArrayList<>();
+        final long deadline = System.currentTimeMillis() + WINDOWS_TIMEOUT_MS;
+        while (true) {
+            windows = new ArrayList<>(automation.getWindows());
+            if (hasRoot(windows) || System.currentTimeMillis() >= deadline) break;
+            Thread.sleep(150L);
+        }
+        if (!hasRoot(windows)) {
+            // Still nothing: the top window alone beats no answer at all.
             AccessibilityNodeInfo root = automation.getRootInActiveWindow();
             if (root == null) return "ERROR no windows";
             StringBuilder only = new StringBuilder("<hierarchy rotation=\"0\">");
@@ -149,6 +211,12 @@ public class Clicker extends Instrumentation {
             if (root != null) writeNode(xml, root, 0);
         }
         return xml.append("</hierarchy>").toString();
+    }
+
+    /** True once at least one window can actually be read. */
+    private boolean hasRoot(List<AccessibilityWindowInfo> windows) {
+        for (AccessibilityWindowInfo w : windows) if (w.getRoot() != null) return true;
+        return false;
     }
 
     private void writeNode(StringBuilder xml, AccessibilityNodeInfo n, int index) {

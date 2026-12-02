@@ -1,0 +1,362 @@
+{
+  "name": "Login and flip coupons to verify disclaimer",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "coupons",
+  "tags": [],
+  "description": "Scope: flipping coupons on the Coupons tab with the ⓘ button to read their full description (disclaimer).\nCovers: login by phone, dismissing the featured coupon (if shown), Coupons tab; for each of the first three coupons: tap its ⓘ (by screen position), check the card flips to show the full description and the ⊗ button, screenshot, close it with ⊗ and check it flips back.\nNot covered: the wording of each disclaimer, coupons further down the list, flipping two coupons at once. The ⓘ taps use screen positions (infoIconX / infoIcon1Y–3Y) — update them if the card layout changes.",
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300006"
+    },
+    {
+      "name": "infoIconX",
+      "value": "727"
+    },
+    {
+      "name": "infoIcon1Y",
+      "value": "389"
+    },
+    {
+      "name": "infoIcon2Y",
+      "value": "692"
+    },
+    {
+      "name": "infoIcon3Y",
+      "value": "995"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Open Coupons Tab",
+      "steps": [
+        {
+          "type": "tapText",
+          "value": "Coupons",
+          "exact": true
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "coupons-list"
+        }
+      ]
+    },
+    {
+      "name": "Flip Coupon 1",
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{infoIconX}}",
+          "y": "{{infoIcon1Y}}",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_item_description"
+        },
+        {
+          "type": "screenshot",
+          "name": "coupon-1-back"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "wait": 1500
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_button_close"
+        }
+      ]
+    },
+    {
+      "name": "Flip Coupon 2",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+          "timeout": 10000
+        },
+        {
+          "type": "tap",
+          "x": "{{infoIconX}}",
+          "y": "{{infoIcon2Y}}",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_item_description"
+        },
+        {
+          "type": "screenshot",
+          "name": "coupon-2-back"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "wait": 1500
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_button_close"
+        }
+      ]
+    },
+    {
+      "name": "Flip Coupon 3",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+          "timeout": 10000
+        },
+        {
+          "type": "tap",
+          "x": "{{infoIconX}}",
+          "y": "{{infoIcon3Y}}",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_item_description"
+        },
+        {
+          "type": "screenshot",
+          "name": "coupon-3-back"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "wait": 1500
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_button_close"
+        }
+      ]
+    }
+  ],
+  "id": "login-and-flip-coupons-to-verify-disclaimer",
+  "createdAt": "2026-11-30T06:26:56.016Z",
+  "updatedAt": "2026-11-30T07:13:35.873Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapText",
+      "value": "Coupons",
+      "exact": true,
+      "screen": "Open Coupons Tab"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "timeout": 15000,
+      "screen": "Open Coupons Tab"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupons-list",
+      "screen": "Open Coupons Tab"
+    },
+    {
+      "type": "tap",
+      "x": "{{infoIconX}}",
+      "y": "{{infoIcon1Y}}",
+      "wait": 1500,
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "timeout": 10000,
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_item_description",
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupon-1-back",
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "wait": 1500,
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "screen": "Flip Coupon 1"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "timeout": 10000,
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "tap",
+      "x": "{{infoIconX}}",
+      "y": "{{infoIcon2Y}}",
+      "wait": 1500,
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "timeout": 10000,
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_item_description",
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupon-2-back",
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "wait": 1500,
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "screen": "Flip Coupon 2"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_coupons_recycler",
+      "timeout": 10000,
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "tap",
+      "x": "{{infoIconX}}",
+      "y": "{{infoIcon3Y}}",
+      "wait": 1500,
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "timeout": 10000,
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_item_description",
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupon-3-back",
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "wait": 1500,
+      "screen": "Flip Coupon 3"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "screen": "Flip Coupon 3"
+    }
+  ]
+}

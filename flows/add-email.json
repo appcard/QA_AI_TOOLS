@@ -2,6 +2,8 @@
   "name": "Add E-mail",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the Add E-mail step of enrollment.\nCovers: types {{email}} and taps Confirm.\nNot covered: invalid e-mails, the domain-suggestion modal (see the Enroll - E-mail suggestion flows), skipping the step.",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "email",

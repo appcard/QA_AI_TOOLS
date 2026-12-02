@@ -44,36 +44,16 @@
       ]
     },
     {
-      "name": "Sign Out If Already Signed In",
+      "name": "Sign In With A Passkey",
       "optional": true,
-      "optionalTimeout": 8000,
+      "optionalTimeout": 10000,
       "presentWhen": [
         {
           "by": "text",
-          "value": "Access Management",
+          "value": "SIGN IN WITH A PASSKEY",
           "exact": true
         }
       ],
-      "steps": [
-        {
-          "type": "tapText",
-          "value": "{{avatarInitial}}",
-          "exact": true
-        },
-        {
-          "type": "tapText",
-          "value": "Logout",
-          "exact": true
-        },
-        {
-          "type": "waitForUrl",
-          "value": "/web/login",
-          "timeout": 30000
-        }
-      ]
-    },
-    {
-      "name": "Sign In With A Passkey",
       "steps": [
         {
           "type": "waitForText",
@@ -192,7 +172,10 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-16T12:12:16.601Z",
+  "updatedAt": "2026-12-02T11:42:07.407Z",
+  "approved": true,
+  "description": "Walks through the Teleport login flow, serving as a foundational building block for tests that combine NTR and Teleport.",
+  "buildingBlock": true,
   "steps": [
     {
       "type": "launchApp",
@@ -203,24 +186,6 @@
       "type": "launchApp",
       "appId": "{{loginUrl}}",
       "screen": "Go To Teleport Login"
-    },
-    {
-      "type": "tapText",
-      "value": "{{avatarInitial}}",
-      "exact": true,
-      "screen": "Sign Out If Already Signed In"
-    },
-    {
-      "type": "tapText",
-      "value": "Logout",
-      "exact": true,
-      "screen": "Sign Out If Already Signed In"
-    },
-    {
-      "type": "waitForUrl",
-      "value": "/web/login",
-      "timeout": 30000,
-      "screen": "Sign Out If Already Signed In"
     },
     {
       "type": "waitForText",

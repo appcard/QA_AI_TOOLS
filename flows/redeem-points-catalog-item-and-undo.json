@@ -1,0 +1,488 @@
+{
+  "name": "Redeem points catalog item and undo",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "redeem-flows",
+  "tags": [],
+  "description": "Scope: an existing member redeems a points-catalog item, then undoes the redemption from the REDEEMED THIS TRANSACTION banner.\nCovers: login by phone, dismissing the featured coupon (if shown), scrolling to a PTS. item on Rewards and redeeming it (banner and \"(4 Requested)\" appear); opening Undo Redemption and pressing Cancel keeps the redemption; opening it again, tapping the reward card (Tap To Undo) and confirming UNDO removes the banner and the requested points.\nNot covered: undoing one of several redemptions, the points balance itself, the POS side.",
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300002"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Redeem a points catalog item",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 20000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "scrollTo",
+          "value": "PTS.",
+          "exact": true,
+          "max": 6
+        },
+        {
+          "type": "tapText",
+          "value": "PTS.",
+          "exact": true,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_value"
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-dialog"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-redeemed"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "timeout": 30000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/toggle_button_right",
+          "wait": 2500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel"
+        },
+        {
+          "type": "screenshot",
+          "name": "points-catalog-awaiting-redemption"
+        }
+      ]
+    },
+    {
+      "name": "Undo redeemed - press Cancel",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "undo-button-visible"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_title",
+          "timeout": 10000
+        },
+        {
+          "type": "screenshot",
+          "name": "undo-confirmation-cancel"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_close",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_undo_panel"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_points_requested"
+        },
+        {
+          "type": "screenshot",
+          "name": "still-awaiting-after-cancel"
+        }
+      ]
+    },
+    {
+      "name": "Undo redeemed - press Undo",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_title",
+          "timeout": 10000
+        },
+        {
+          "type": "screenshot",
+          "name": "undo-redemption-dialog"
+        },
+        {
+          "type": "tapText",
+          "value": "Tap To Undo",
+          "exact": true,
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_confirm_action",
+          "timeout": 10000
+        },
+        {
+          "type": "screenshot",
+          "name": "undo-confirmation-pressing-undo"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_undo_confirm_action",
+          "wait": 3000
+        }
+      ]
+    },
+    {
+      "name": "Validate main rewards screen",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 30000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/toggle_button_right"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_undo_confirm_panel"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/expanded_header_points_requested"
+        },
+        {
+          "type": "screenshot",
+          "name": "main-rewards-screen-after-undo"
+        }
+      ]
+    }
+  ],
+  "id": "redeem-points-catalog-item-and-undo",
+  "createdAt": "2026-11-29T12:06:35.039Z",
+  "updatedAt": "2026-11-29T13:12:26.708Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 20000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "scrollTo",
+      "value": "PTS.",
+      "exact": true,
+      "max": 6,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapText",
+      "value": "PTS.",
+      "exact": true,
+      "wait": 2000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_reward_overlay",
+      "timeout": 15000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_value",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-dialog",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_reward_redeem",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeem_main_layout",
+      "timeout": 15000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-redeemed",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "timeout": 30000,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "wait": 2500,
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "screenshot",
+      "name": "points-catalog-awaiting-redemption",
+      "screen": "Redeem a points catalog item"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "timeout": 15000,
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "screenshot",
+      "name": "undo-button-visible",
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "wait": 2000,
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_title",
+      "timeout": 10000,
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "screenshot",
+      "name": "undo-confirmation-cancel",
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_close",
+      "wait": 2000,
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "timeout": 15000,
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_undo_panel",
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_points_requested",
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "screenshot",
+      "name": "still-awaiting-after-cancel",
+      "screen": "Undo redeemed - press Cancel"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "wait": 2000,
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_title",
+      "timeout": 10000,
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "screenshot",
+      "name": "undo-redemption-dialog",
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "tapText",
+      "value": "Tap To Undo",
+      "exact": true,
+      "wait": 2000,
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_confirm_action",
+      "timeout": 10000,
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "screenshot",
+      "name": "undo-confirmation-pressing-undo",
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_undo_confirm_action",
+      "wait": 3000,
+      "screen": "Undo redeemed - press Undo"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 30000,
+      "screen": "Validate main rewards screen"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/toggle_button_right",
+      "screen": "Validate main rewards screen"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_undo_confirm_panel",
+      "screen": "Validate main rewards screen"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_undo_banner_panel",
+      "screen": "Validate main rewards screen"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/expanded_header_points_requested",
+      "screen": "Validate main rewards screen"
+    },
+    {
+      "type": "screenshot",
+      "name": "main-rewards-screen-after-undo",
+      "screen": "Validate main rewards screen"
+    }
+  ]
+}

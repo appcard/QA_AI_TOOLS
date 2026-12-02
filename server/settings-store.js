@@ -85,7 +85,7 @@ export const FIELDS = [
   {
     key: "chromeCdp", env: "WEB_CHROME_CDP", type: "string", default: "", restart: false,
     group: "Flows", label: "Attach to Chrome (CDP URL)",
-    help: 'Set to http://127.0.0.1:9222 to run web flows in a new tab of the Chrome you already have open (1Password, passkeys and existing logins all come along). That Chrome must have been started by tools/start-chrome-debug.command (macOS) or tools/start-chrome-debug.cmd (Windows) — a normally-started Chrome cannot be attached to. Takes precedence over the profile dir below.',
+    help: 'Set to http://127.0.0.1:9222 to run web flows in a new tab of the Chrome you already have open (1Password, passkeys and existing logins all come along). That Chrome must have been started by tools/start-chrome-debug.command (macOS) or tools/start-chrome-debug.cmd (Windows) — a normally-started Chrome cannot be attached to. Or set to "chrome-beta" (or "chrome", or a profile folder path) to attach to that browser as it is open right now, after turning on chrome://inspect/#remote-debugging in it. Takes precedence over the profile dir below.',
   },
   {
     key: "virtualPasskey", env: "WEB_VIRTUAL_PASSKEY", type: "string", default: "", restart: false,
@@ -114,6 +114,11 @@ export const FIELDS = [
     help: 'preview = never send; every run writes runs/<run>/email-preview.html (screenshots inline) to open in a browser. send = also mail it to "Email to" via the SMTP URL.',
   },
   {
+    key: "anthropicApiKey", env: "ANTHROPIC_API_KEY", type: "string", secret: true, default: "", restart: false,
+    group: "AI", label: "Anthropic API key",
+    help: 'Used by "New with AI" to write a test from a plain-language instruction (Claude). Get one at console.anthropic.com. Stored only in settings.json on this machine.',
+  },
+  {
     key: "appcardAuth", env: "NTR_APPCARD_AUTH", type: "string", secret: true, default: "", restart: false,
     group: "Terminal API", label: "X-Authorization-AppCard",
     help: "Terminal auth token used to re-fetch payloads in full. Terminal builds from 0.15 print this header as block characters in their own log, so a captured request can no longer be replayed with what it carried - and the device configuration (~13KB, cut to 4KB by the Android log) is unreadable without it. Blank = replay only works on builds that log the real token.",
@@ -122,6 +127,11 @@ export const FIELDS = [
     key: "appcardPartnerKey", env: "NTR_APPCARD_PARTNER_KEY", type: "string", secret: true, default: "", restart: false,
     group: "Terminal API", label: "AppCard-Partner-API-key",
     help: "Partner key sent alongside the token above. Masked in the log the same way, so it has to be configured here too.",
+  },
+  {
+    key: "supportToolUrl", env: "NTR_SUPPORT_TOOL_URL", type: "string", default: "http://127.0.0.1:4777", restart: false,
+    group: "Provisioning", label: "Support Tool NG address",
+    help: 'Where Support Tool NG (~/Desktop/Sandra) runs. The "Check which branch the terminal is on" and "Provision the terminal to a branch" steps go through it, so it must be running and signed in to PREPROD. Provisioning is preprod-only.',
   },
   {
     key: "replayHostSuffix", env: "NTR_REPLAY_HOST_SUFFIX", type: "string", default: "appcard.com", restart: false,

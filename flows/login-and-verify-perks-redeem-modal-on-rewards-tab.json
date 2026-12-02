@@ -1,0 +1,282 @@
+{
+  "name": "Login and verify Perks redeem modal on Rewards tab",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "perks",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300005"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Rewards Tab",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Rewards",
+          "exact": true,
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "Rewards",
+          "exact": true,
+          "wait": 2500
+        },
+        {
+          "type": "screenshot",
+          "name": "rewards-tab"
+        }
+      ]
+    },
+    {
+      "name": "Tap Perks card",
+      "steps": [
+        {
+          "type": "scrollTo",
+          "by": "text",
+          "value": "Perks for",
+          "max": 5
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "OFF your purchase."
+        },
+        {
+          "type": "screenshot",
+          "name": "perks-card"
+        },
+        {
+          "type": "tapText",
+          "value": "Perks for",
+          "wait": 2000
+        }
+      ]
+    },
+    {
+      "name": "Verify Perks redeem modal",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_text",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "AppCard Perks for"
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Any leftover Perks will remain in your account.",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_redeem"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_cancel"
+        },
+        {
+          "type": "screenshot",
+          "name": "perks-redeem-modal"
+        }
+      ]
+    },
+    {
+      "name": "Cancel and verify modal closed",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_reward_cancel",
+          "wait": 2000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_reward_text"
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Perks for"
+        },
+        {
+          "type": "screenshot",
+          "name": "perks-modal-cancelled"
+        }
+      ]
+    }
+  ],
+  "id": "login-and-verify-perks-redeem-modal-on-rewards-tab",
+  "createdAt": "2026-11-30T14:36:50.949Z",
+  "updatedAt": "2026-11-30T14:48:36.929Z",
+  "description": "Scope: the Perks redeem dialog opened from the Perks card on the Rewards tab.\nCovers: logs in with {{phone}}, skips the featured coupon, opens Rewards, taps the Perks card (\"Redeem N Perks for $X OFF your purchase\"), checks the dialog shows \"Redeem N AppCard Perks for $X OFF this purchase\", the leftover-Perks note, and Redeem and Cancel; taps Cancel and checks the dialog closes and the card is still there.\nNot covered: actually redeeming Perks, the Perks balance, the card's info (i).",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForText",
+      "value": "Rewards",
+      "exact": true,
+      "timeout": 15000,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "tapText",
+      "value": "Rewards",
+      "exact": true,
+      "wait": 2500,
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "screenshot",
+      "name": "rewards-tab",
+      "screen": "Rewards Tab"
+    },
+    {
+      "type": "scrollTo",
+      "by": "text",
+      "value": "Perks for",
+      "max": 5,
+      "screen": "Tap Perks card"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "OFF your purchase.",
+      "screen": "Tap Perks card"
+    },
+    {
+      "type": "screenshot",
+      "name": "perks-card",
+      "screen": "Tap Perks card"
+    },
+    {
+      "type": "tapText",
+      "value": "Perks for",
+      "wait": 2000,
+      "screen": "Tap Perks card"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_reward_text",
+      "timeout": 15000,
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "AppCard Perks for",
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Any leftover Perks will remain in your account.",
+      "exact": true,
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_redeem",
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_cancel",
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "screenshot",
+      "name": "perks-redeem-modal",
+      "screen": "Verify Perks redeem modal"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_reward_cancel",
+      "wait": 2000,
+      "screen": "Cancel and verify modal closed"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_reward_text",
+      "screen": "Cancel and verify modal closed"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Perks for",
+      "screen": "Cancel and verify modal closed"
+    },
+    {
+      "type": "screenshot",
+      "name": "perks-modal-cancelled",
+      "screen": "Cancel and verify modal closed"
+    }
+  ]
+}

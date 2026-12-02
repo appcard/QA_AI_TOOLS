@@ -1,0 +1,312 @@
+{
+  "name": "Enroll and Missed Coupon on POS Sale",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "regression",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "email",
+      "type": "email",
+      "domain": "example.com"
+    },
+    {
+      "name": "firstName",
+      "type": "firstName"
+    },
+    {
+      "name": "lastName",
+      "type": "lastName"
+    },
+    {
+      "name": "month",
+      "type": "month"
+    },
+    {
+      "name": "day",
+      "type": "day",
+      "min": 1,
+      "max": 9
+    },
+    {
+      "name": "item",
+      "value": "10003"
+    },
+    {
+      "name": "roundUpCode",
+      "value": "111160"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Full Enrollment Process (EN)",
+      "includeFlow": "full-enrollment-process-en",
+      "optionalScreens": [
+        "Start Saving"
+      ],
+      "steps": []
+    },
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Missed Coupon",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Save now",
+          "timeout": 30000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "No thanks"
+        },
+        {
+          "type": "screenshot",
+          "name": "ntr-missed-coupon"
+        },
+        {
+          "type": "tapText",
+          "value": "No thanks",
+          "wait": 2000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "text",
+          "value": "Save now"
+        }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-enter"
+        }
+      ]
+    },
+    {
+      "name": "POS - Round Up Code",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{roundUpCode}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-round-up"
+        }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize Sale",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
+      ]
+    }
+  ],
+  "description": "Scope: end to end — a new member enrolls on the NTR, then scans {{item}} on the Encor v14 POS without having clipped its coupon.\nCovers: runs Full Enrollment Process (EN) and Login to teleport and open Encor v14, scans {{item}}, checks the NTR shows the \"Don't miss this coupon!\" screen (Save now / No thanks), taps No thanks and checks it closes, then continues the sale, enters round-up code {{roundUpCode}}, pays cash and finalizes, with screenshots at each step.\nNot covered: tapping Save now or Clip on the popup, the discount on the receipt, other tender types.",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "waitForText",
+      "value": "Save now",
+      "timeout": 30000,
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "No thanks",
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "screenshot",
+      "name": "ntr-missed-coupon",
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "tapText",
+      "value": "No thanks",
+      "wait": 2000,
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "text",
+      "value": "Save now",
+      "screen": "NTR - Missed Coupon"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-enter",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "inputText",
+      "value": "{{roundUpCode}}",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-round-up",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize Sale"
+    }
+  ],
+  "id": "enroll-and-missed-coupon-on-pos-sale-2",
+  "createdAt": "2026-11-30T08:43:28.542Z",
+  "updatedAt": "2026-11-30T08:43:28.542Z"
+}

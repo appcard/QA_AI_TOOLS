@@ -3,6 +3,7 @@
   "name": "Mini - Setup icon: close with X, then Exit to Settings",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: the setup (gear) icon overlay on the Mini welcome screen.\nCovers: overlay opens with Exit to Settings, Go Remote and a red X; the X closes it back to the welcome screen; reopening it and tapping Exit to Settings shows the \"access network settings?\" prompt; Yes opens the Connect to the Internet setup screen.",
   "folderId": "mini-site",
   "variables": [],
   "screens": [
@@ -176,7 +177,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T11:12:17.255Z",
+  "updatedAt": "2026-11-29T07:48:06.776Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "waitForId",

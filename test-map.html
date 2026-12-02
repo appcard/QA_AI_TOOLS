@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NTR Test Map</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1a1f27; --muted: #667080; --line: #e3e6eb;
+    --accent: #2f6fde; --bar: #c9d8f5;
+    --ok-bg: #e2f4e8; --ok-ink: #1b6b3a;
+    --gap-bg: #fdecd8; --gap-ink: #95500a;
+    --block-bg: #eceef2; --block-ink: #566070;
+    --only-bg: #e8e4fa; --only-ink: #4b3aa3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --panel: #181c22; --ink: #e7eaee; --muted: #94a0b0; --line: #2a303a;
+      --accent: #6fa0f5; --bar: #2b3f63;
+      --ok-bg: #173524; --ok-ink: #7fd6a0;
+      --gap-bg: #3d2a12; --gap-ink: #f0b56c;
+      --block-bg: #262c35; --block-ink: #a3adba;
+      --only-bg: #2a2550; --only-ink: #b5a8f5;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile b { display: block; font-size: 28px; line-height: 1.2; }
+  .tile span { color: var(--muted); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 20px; }
+  input[type=search] { flex: 1 1 220px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font: inherit; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px;
+    padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+  section > header { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  section h2 { margin: 0; font-size: 17px; }
+  .path { color: var(--muted); font-size: 13px; }
+  .count { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+    font-weight: 600; padding: 8px 16px; }
+  td { padding: 9px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.name { min-width: 260px; }
+  td.name small { display: block; color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  td.num { white-space: nowrap; width: 190px; }
+  .bar { display: inline-block; height: 8px; border-radius: 4px; background: var(--bar); vertical-align: middle; margin-right: 8px; }
+  .badge { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .ok { background: var(--ok-bg); color: var(--ok-ink); }
+  .gap { background: var(--gap-bg); color: var(--gap-ink); }
+  .block { background: var(--block-bg); color: var(--block-ink); }
+  .only { background: var(--only-bg); color: var(--only-ink); }
+  .note { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>NTR Test Map</h1>
+  <p class="sub">Device tests (flows) in <code>flows/</code>, grouped by folder. Snapshot taken 17 Nov 2026.</p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="controls">
+    <input type="search" id="q" placeholder="Filter by test name or file…" aria-label="Filter tests">
+    <button class="chip" data-f="all" aria-pressed="true">All</button>
+    <button class="chip" data-f="gap" aria-pressed="false">Not in Regression</button>
+    <button class="chip" data-f="ok" aria-pressed="false">Has Regression copy</button>
+    <button class="chip" data-f="block" aria-pressed="false">Building blocks</button>
+  </div>
+
+  <div class="legend">
+    <span><span class="badge ok">In Regression</span> a copy exists in the Regression folder</span>
+    <span><span class="badge gap">Not in Regression</span> full scenario with no copy</span>
+    <span><span class="badge block">Building block</span> 1–5 steps, no assertions</span>
+    <span><span class="badge only">Regression only</span> no original elsewhere</span>
+  </div>
+
+  <div id="out"></div>
+
+  <footer>
+    Regression copies were matched to originals by name and compared by step count only, so a copy with the
+    same count may still differ in content. Step counts include every step across all screens of the test.
+  </footer>
+</main>
+
+<script>
+const FOLDERS = [
+  { id: "login-flows", name: "Login Flows", path: "NTR" },
+  { id: "user-enrollment", name: "User Enrollment", path: "NTR" },
+  { id: "regression", name: "Regression", path: "NTR" },
+  { id: "general", name: "General", path: "NTR" },
+  { id: "web", name: "Web", path: "NTR" },
+  { id: "mini-site", name: "Mini Screen", path: "NTR" },
+  { id: "network", name: "Network", path: "NTR" },
+  { id: "pos-connection", name: "POS connection", path: "Top level" },
+  { id: "e2e", name: "E2E Flows", path: "Top level" },
+];
+
+// [folder, file id, name, steps, screens, status, note]
+// status: ok = has a Regression copy, gap = scenario without one, block = building block,
+//         copy = lives in Regression (note names the original), only = Regression only
+const TESTS = [
+  ["login-flows", "login-with-existing-user-and-clip-a-coupon", "Login with existing user and clip a coupon", 6, 3, "ok"],
+  ["login-flows", "login-and-clip-all-coupons", "Login with existing user and clip all coupons", 10, 3, "ok"],
+  ["login-flows", "login-and-view-expiring-points", "Login and view expiring points", 14, 3, "gap"],
+  ["login-flows", "login-and-redeem-points-catalog-and-reward", "Login and redeem a points catalog item and a reward", 29, 4, "ok", "copy has 31 steps"],
+  ["login-flows", "login-scroll-collapsing-points-header", "(Scroll) Login and check the collapsing points header", 29, 8, "ok"],
+
+  ["user-enrollment", "enroll-full-flow", "Full Enrollment Process (EN)", 26, 9, "ok"],
+  ["user-enrollment", "enroll-full-flow-es", "Full Enrollment Process (ES)", 38, 10, "ok"],
+  ["user-enrollment", "enroll-email-suggestion-edit", "Enroll - E-mail suggestion: Edit E-mail Address", 22, 5, "gap"],
+  ["user-enrollment", "enroll-email-suggestion-keep", "Enroll - E-mail suggestion: Keep", 21, 5, "gap"],
+  ["user-enrollment", "enroll-email-suggestion-update-to", "Enroll - E-mail suggestion: Update To", 21, 5, "gap"],
+  ["user-enrollment", "enroll-phone-number", "Enroll - Phone Number", 2, 1, "block"],
+  ["user-enrollment", "enroll-phone-landline-or-mobile", "Enroll - Phone (Landline or Mobile)", 4, 2, "block"],
+  ["user-enrollment", "mobile-enter-and-confirm", "Mobile - Enter & Confirm", 2, 1, "block"],
+  ["user-enrollment", "mobile-skip", "Mobile - Skip", 1, 1, "block"],
+  ["user-enrollment", "landline-edit-number", "Landline - Edit number", 1, 1, "block"],
+  ["user-enrollment", "landline-use-this-number", "Landline - Use this number", 1, 1, "block"],
+  ["user-enrollment", "account-setup-name", "Account Setup - Name", 5, 1, "block"],
+  ["user-enrollment", "account-setup-birthday", "Account Setup - Birthday", 5, 1, "block"],
+  ["user-enrollment", "account-setup-zip-code", "Account Setup - Zip Code", 3, 1, "block"],
+  ["user-enrollment", "add-email", "Add E-mail", 3, 1, "block"],
+  ["user-enrollment", "credit-card-not-this-time", "Credit Card - Not this time", 1, 1, "block"],
+  ["user-enrollment", "credit-card-send-me-info", "Credit Card - Send me info", 1, 1, "block"],
+
+  ["regression", "full-enrollment-process-en", "Full Enrollment Process (EN)", 26, 9, "copy", "User Enrollment"],
+  ["regression", "full-enrollment-process-es", "Full Enrollment Process (ES)", 38, 10, "copy", "User Enrollment"],
+  ["regression", "full-enrollment-with-joining-a-club", "Full Enrollment with Joining a Club", 43, 12, "only"],
+  ["regression", "login-with-existing-user-and-clip-a-coupon-2", "Login with existing user and clip a coupon", 6, 3, "copy", "Login Flows"],
+  ["regression", "login-with-existing-user-and-clip-all-coupons-2", "Login with existing user and clip all coupons", 10, 3, "copy", "Login Flows"],
+  ["regression", "login-and-redeem-a-points-catalog-item-and-a-reward-2", "Login and redeem a points catalog item and a reward", 31, 4, "copy", "Login Flows (29 steps there)"],
+  ["regression", "scroll-login-and-check-the-collapsing-points-header", "(Scroll) Login and check the collapsing points header", 29, 8, "copy", "Login Flows"],
+  ["regression", "keypad-terms-of-use-and-privacy-policy-links", "Keypad - Terms of Use and Privacy Policy links", 86, 9, "copy", "General"],
+  ["regression", "mini-setup-icon-close-with-x-then-exit-to-settings", "Mini - Setup icon: close with X, then Exit to Settings", 29, 6, "copy", "Mini Screen"],
+  ["regression", "network-down", "Network down", 23, 5, "copy", "Network"],
+
+  ["general", "keypad-terms-and-privacy-links", "Keypad - Terms of Use and Privacy Policy links", 86, 9, "ok"],
+  ["web", "web-terms-and-privacy-pages", "Web - Terms of Use and Privacy Policy pages", 11, 2, "gap"],
+  ["mini-site", "mini-go-remote-support-code", "Mini - Go Remote shows a support code", 18, 5, "gap"],
+  ["mini-site", "mini-setup-icon-x-and-settings", "Mini - Setup icon: close with X, then Exit to Settings", 29, 6, "ok"],
+  ["network", "network-down-2", "Network down", 23, 5, "ok"],
+  ["pos-connection", "basic-teleport-login", "Basic Teleport Login", 23, 8, "gap"],
+  ["pos-connection", "encor-v14", "Encor v14", 27, 9, "gap"],
+  ["e2e", "clip-and-redeem-coupon", "Clip and Redeem Coupon", 17, 7, "gap"],
+];
+
+const MAX_STEPS = Math.max(...TESTS.map((t) => t[3]));
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+function badge(status, note) {
+  const wrap = el("span");
+  const map = {
+    ok: ["ok", "In Regression"],
+    gap: ["gap", "Not in Regression"],
+    block: ["block", "Building block"],
+    only: ["only", "Regression only"],
+    copy: ["ok", "Copy"],
+  };
+  const [cls, label] = map[status];
+  wrap.append(el("span", "badge " + cls, label));
+  if (note) wrap.append(el("span", "note", status === "copy" ? "of " + note : note));
+  return wrap;
+}
+
+function tiles() {
+  const count = (s) => TESTS.filter((t) => t[5] === s).length;
+  const data = [
+    [TESTS.length, "tests in total"],
+    [FOLDERS.length, "folders"],
+    [TESTS.filter((t) => t[0] === "regression").length, "in the Regression folder"],
+    [count("gap"), "scenarios not in Regression"],
+    [count("block"), "building blocks"],
+  ];
+  const box = document.getElementById("tiles");
+  for (const [n, label] of data) {
+    const t = el("div", "tile");
+    t.append(el("b", null, n), el("span", null, label));
+    box.append(t);
+  }
+}
+
+let filter = "all";
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const out = document.getElementById("out");
+  out.replaceChildren();
+  let shown = 0;
+  for (const f of FOLDERS) {
+    const all = TESTS.filter((t) => t[0] === f.id);
+    const rows = all.filter((t) =>
+      (filter === "all" || t[5] === filter) &&
+      (!q || t[2].toLowerCase().includes(q) || t[1].includes(q)));
+    if (!rows.length) continue;
+    shown += rows.length;
+
+    const sec = el("section");
+    const head = el("header");
+    head.append(el("h2", null, f.name), el("span", "path", f.path),
+      el("span", "count", rows.length === all.length ? `${all.length} tests` : `${rows.length} of ${all.length} tests`));
+    sec.append(head);
+
+    const table = el("table");
+    const hr = el("tr");
+    for (const h of ["Test", "Steps", "Screens", "Regression"]) hr.append(el("th", null, h));
+    table.append(hr);
+    for (const [, id, name, steps, screens, status, note] of rows) {
+      const tr = el("tr");
+      const nameTd = el("td", "name", name);
+      nameTd.append(el("small", null, id + ".json"));
+      const stepsTd = el("td", "num");
+      const bar = el("span", "bar");
+      bar.style.width = Math.max(3, Math.round((steps / MAX_STEPS) * 110)) + "px";
+      stepsTd.append(bar, String(steps));
+      const statusTd = el("td");
+      statusTd.append(badge(status, note));
+      tr.append(nameTd, stepsTd, el("td", null, screens), statusTd);
+      table.append(tr);
+    }
+    const scroll = el("div", "scroll");
+    scroll.append(table);
+    sec.append(scroll);
+    out.append(sec);
+  }
+  if (!shown) out.append(el("div", "empty", "No tests match this filter."));
+}
+
+document.getElementById("q").addEventListener("input", render);
+for (const b of document.querySelectorAll(".chip")) {
+  b.addEventListener("click", () => {
+    filter = b.dataset.f;
+    for (const c of document.querySelectorAll(".chip")) c.setAttribute("aria-pressed", c === b);
+    render();
+  });
+}
+tiles();
+render();
+</script>
+</body>
+</html>

@@ -2,6 +2,7 @@
   "name": "Login and redeem a points catalog item and a reward",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: an existing member redeems a points-catalog item and a reward from the Rewards tab.\nCovers: (scrolls to find the items) login by phone, dismissing the featured coupon (if shown), opening a PTS. catalog item (dialog shows its points value), redeeming it and seeing it under Awaiting redemption; then (optional) a reward with a LEFT count — dialog with no points value, redeem, Awaiting redemption.\nNot covered: not enough points, the points balance going down, completing the redemption at the POS.",
   "screens": [
     {
       "name": "Login",
@@ -197,7 +198,7 @@
   ],
   "id": "login-and-redeem-a-points-catalog-item-and-a-reward-2",
   "createdAt": "2026-09-10T10:57:42.471Z",
-  "updatedAt": "2026-10-06T11:40:25.728Z",
+  "updatedAt": "2026-11-29T08:57:02.073Z",
   "steps": [
     {
       "type": "enterNumber",
@@ -385,5 +386,6 @@
       "name": "rewards-awaiting-redemption",
       "screen": "Redeem a reward"
     }
-  ]
+  ],
+  "approved": true
 }

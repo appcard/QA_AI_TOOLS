@@ -3,6 +3,7 @@
   "name": "Mini - Go Remote shows a support code",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: Go Remote on the Mini terminal shows a remote-support code. (CoBrowse)\nCovers: opens the setup overlay from the welcome screen, taps Go Remote, turns on the Android \"Use Terminal / Allows remote support\" permission (if asked), then checks the support code and \"Provide this code to your support agent\" text are shown.",
   "folderId": "mini-site",
   "variables": [],
   "screens": [
@@ -126,7 +127,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T11:34:15.891Z",
+  "updatedAt": "2026-11-29T07:49:03.905Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "waitForId",

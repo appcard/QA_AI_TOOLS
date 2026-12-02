@@ -1,0 +1,738 @@
+{
+  "name": "Scan LID on the POS",
+  "target": "web",
+  "appId": "",
+  "tags": [],
+  "description": "Scope: end to end — scanning a member's loyalty ID (LID) on the POS opens that member's session on the NTR.\nCovers: Teleport sign-in and opening the POS connection (as in Login to teleport and open Encor v14), the member-card buttons on the POS, typing {{lid}}, then on the NTR dismissing the featured coupon and checking the member screen header is shown; finally voids the transaction on the POS.\nNot covered: checking it is the right member's name/points, ringing up items, finishing a sale.",
+  "folderId": "regression",
+  "variables": [
+    {
+      "name": "loginUrl",
+      "value": "https://pos-net.prep-appcard.com/web/login?redirect_uri=https://pos-net.prep-appcard.com/web"
+    },
+    {
+      "name": "avatarInitial",
+      "value": "O"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    },
+    {
+      "name": "connection",
+      "value": "Prep-Encor-VM-Client-Lane-11-v14"
+    },
+    {
+      "name": "connectionFilter",
+      "value": "Lane-11-v14"
+    },
+    {
+      "name": "lid",
+      "value": "40000009988"
+    },
+    {
+      "name": "moreX",
+      "value": "740"
+    },
+    {
+      "name": "moreY",
+      "value": "266"
+    },
+    {
+      "name": "specialFnX",
+      "value": "620"
+    },
+    {
+      "name": "specialFnY",
+      "value": "266"
+    },
+    {
+      "name": "swipeCardX",
+      "value": "620"
+    },
+    {
+      "name": "swipeCardY",
+      "value": "116"
+    },
+    {
+      "name": "voidX",
+      "value": "620"
+    },
+    {
+      "name": "voidY",
+      "value": "66"
+    },
+    {
+      "name": "voidTxnX",
+      "value": "620"
+    },
+    {
+      "name": "voidTxnY",
+      "value": "166"
+    },
+    {
+      "name": "yesX",
+      "value": "620"
+    },
+    {
+      "name": "yesY",
+      "value": "116"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Open Tab",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "about:blank"
+        }
+      ]
+    },
+    {
+      "name": "Go To Teleport Login",
+      "steps": [
+        {
+          "type": "launchApp",
+          "appId": "{{loginUrl}}"
+        }
+      ]
+    },
+    {
+      "name": "Sign In With A Passkey",
+      "optional": true,
+      "optionalTimeout": 5000,
+      "presentWhen": [
+        {
+          "by": "text",
+          "value": "SIGN IN WITH A PASSKEY",
+          "exact": true
+        }
+      ],
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "SIGN IN WITH A PASSKEY",
+          "exact": true,
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "SIGN IN WITH A PASSKEY",
+          "exact": true
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "waitForUrl",
+          "value": "/web/login",
+          "absent": true,
+          "timeout": 60000
+        }
+      ]
+    },
+    {
+      "name": "Search For Desktop",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Resources",
+          "timeout": 30000
+        },
+        {
+          "type": "tapDesc",
+          "value": "Search for resources"
+        },
+        {
+          "type": "inputText",
+          "value": "desktop"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter"
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        }
+      ]
+    },
+    {
+      "name": "Launch Remote Desktop",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "remote-desktop",
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "Launch",
+          "exact": true
+        },
+        {
+          "type": "waitForUrl",
+          "value": "guacamole",
+          "timeout": 30000
+        }
+      ]
+    },
+    {
+      "name": "Guacamole Login",
+      "optional": true,
+      "optionalTimeout": 5000,
+      "presentWhen": [
+        {
+          "by": "desc",
+          "value": "username",
+          "exact": true
+        }
+      ],
+      "steps": [
+        {
+          "type": "tapDesc",
+          "value": "username",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{guacUser}}",
+          "replace": true
+        },
+        {
+          "type": "tapDesc",
+          "value": "password",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{guacPass}}",
+          "secret": true,
+          "replace": true
+        },
+        {
+          "type": "tapText",
+          "value": "Login",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "name": "Remote Desktop",
+      "steps": [
+        {
+          "type": "wait",
+          "ms": 5000
+        }
+      ]
+    },
+    {
+      "name": "Open Connection",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Filter",
+          "exact": true,
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "Filter",
+          "exact": true
+        },
+        {
+          "type": "inputText",
+          "value": "{{connectionFilter}}"
+        },
+        {
+          "type": "wait",
+          "ms": 2000
+        },
+        {
+          "type": "waitForText",
+          "value": "{{connection}}",
+          "exact": true,
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "{{connection}}",
+          "exact": true
+        },
+        {
+          "type": "waitForUrl",
+          "value": "/client/",
+          "timeout": 30000
+        },
+        {
+          "type": "wait",
+          "ms": 15000
+        }
+      ]
+    },
+    {
+      "name": "POS - Swipe Member Card",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-more-1"
+        },
+        {
+          "type": "tap",
+          "x": "{{specialFnX}}",
+          "y": "{{specialFnY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-special-functions"
+        },
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-more-2"
+        },
+        {
+          "type": "tap",
+          "x": "{{swipeCardX}}",
+          "y": "{{swipeCardY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-swipe-member-card"
+        }
+      ]
+    },
+    {
+      "name": "POS - Enter LID",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{lid}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter"
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-lid-entered"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Member Session Opens",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 30000
+        },
+        {
+          "type": "screenshot",
+          "name": "ntr-member-open"
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        }
+      ]
+    },
+    {
+      "name": "POS - Void Transaction",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-more-3"
+        },
+        {
+          "type": "tap",
+          "x": "{{voidX}}",
+          "y": "{{voidY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-void"
+        },
+        {
+          "type": "tap",
+          "x": "{{voidTxnX}}",
+          "y": "{{voidTxnY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-void-transaction"
+        },
+        {
+          "type": "tap",
+          "x": "{{yesX}}",
+          "y": "{{yesY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-void-yes"
+        }
+      ]
+    }
+  ],
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "launchApp",
+      "appId": "about:blank",
+      "screen": "Open Tab"
+    },
+    {
+      "type": "launchApp",
+      "appId": "{{loginUrl}}",
+      "screen": "Go To Teleport Login"
+    },
+    {
+      "type": "waitForText",
+      "value": "SIGN IN WITH A PASSKEY",
+      "exact": true,
+      "timeout": 30000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "tapText",
+      "value": "SIGN IN WITH A PASSKEY",
+      "exact": true,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "/web/login",
+      "absent": true,
+      "timeout": 60000,
+      "screen": "Sign In With A Passkey"
+    },
+    {
+      "type": "waitForText",
+      "value": "Resources",
+      "timeout": 30000,
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "tapDesc",
+      "value": "Search for resources",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "inputText",
+      "value": "desktop",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Search For Desktop"
+    },
+    {
+      "type": "waitForText",
+      "value": "remote-desktop",
+      "timeout": 30000,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "tapText",
+      "value": "Launch",
+      "exact": true,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "guacamole",
+      "timeout": 30000,
+      "screen": "Launch Remote Desktop"
+    },
+    {
+      "type": "tapDesc",
+      "value": "username",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "inputText",
+      "value": "{{guacUser}}",
+      "replace": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "tapDesc",
+      "value": "password",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "inputText",
+      "value": "{{guacPass}}",
+      "secret": true,
+      "replace": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "tapText",
+      "value": "Login",
+      "exact": true,
+      "screen": "Guacamole Login"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "Remote Desktop"
+    },
+    {
+      "type": "waitForText",
+      "value": "Filter",
+      "exact": true,
+      "timeout": 30000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "tapText",
+      "value": "Filter",
+      "exact": true,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "inputText",
+      "value": "{{connectionFilter}}",
+      "screen": "Open Connection"
+    },
+    {
+      "type": "wait",
+      "ms": 2000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "waitForText",
+      "value": "{{connection}}",
+      "exact": true,
+      "timeout": 30000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "tapText",
+      "value": "{{connection}}",
+      "exact": true,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "waitForUrl",
+      "value": "/client/",
+      "timeout": 30000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "wait",
+      "ms": 15000,
+      "screen": "Open Connection"
+    },
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-more-1",
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{specialFnX}}",
+      "y": "{{specialFnY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-special-functions",
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-more-2",
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{swipeCardX}}",
+      "y": "{{swipeCardY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-swipe-member-card",
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "inputText",
+      "value": "{{lid}}",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-lid-entered",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "NTR - Member Session Opens"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 30000,
+      "screen": "NTR - Member Session Opens"
+    },
+    {
+      "type": "screenshot",
+      "name": "ntr-member-open",
+      "screen": "NTR - Member Session Opens"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "NTR - Member Session Opens"
+    },
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-more-3",
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{voidX}}",
+      "y": "{{voidY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-void",
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{voidTxnX}}",
+      "y": "{{voidTxnY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-void-transaction",
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{yesX}}",
+      "y": "{{yesY}}",
+      "wait": 3000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-void-yes",
+      "screen": "POS - Void Transaction"
+    }
+  ],
+  "id": "scan-lid-on-the-pos-2",
+  "createdAt": "2026-11-29T10:03:57.689Z",
+  "updatedAt": "2026-11-29T10:03:57.689Z"
+}

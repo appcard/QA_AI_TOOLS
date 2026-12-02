@@ -3,6 +3,7 @@
   "name": "Full Enrollment Process (ES)",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: enrolls a new member end to end with the keypad switched to Spanish.\nCovers: Esp language switch (checks the Spanish keypad text), phone entry and confirm, e-mail, name, birthday (if asked), zip code, credit-card offer (A/B screenshot, Send me info), ¡Todo listo! confirmation (if shown), featured coupon reject (if shown).\nNot covered: field validation, Edit/Skip branches, the coupons/rewards screens after enrollment, checking the saved member data.",
   "folderId": "user-enrollment",
   "variables": [
     {
@@ -273,7 +274,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T07:20:50.881Z",
+  "updatedAt": "2026-11-29T09:52:43.891Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "tapIfPresent",

@@ -2,6 +2,7 @@
   "name": "Login with existing user and clip a coupon",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: an existing member logs in and clips one coupon.\nCovers: login by phone number, dismissing the featured coupon (if shown), opening the Coupons tab and tapping the first coupon's clip toggle.\nNot covered: no check that the coupon shows as clipped afterwards; new members; redeeming the coupon at the POS.",
   "screens": [
     {
       "name": "Login",
@@ -49,8 +50,17 @@
   ],
   "id": "login-with-existing-user-and-clip-a-coupon",
   "createdAt": "2026-07-09T08:18:49.503Z",
-  "updatedAt": "2026-09-09T10:13:14.561Z",
+  "updatedAt": "2026-11-29T08:16:58.484Z",
   "folderId": "login-flows",
+  "variables": [
+    {
+      "name": "phone",
+      "env": "NTR_LOGIN_PHONE",
+      "secret": false
+    }
+  ],
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",
@@ -83,13 +93,6 @@
       "type": "tapId",
       "value": "com.appcard.androidterminal:id/toggle",
       "screen": "Screen 3"
-    }
-  ],
-  "variables": [
-    {
-      "name": "phone",
-      "env": "NTR_LOGIN_PHONE",
-      "secret": false
     }
   ]
 }

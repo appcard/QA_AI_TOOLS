@@ -3,6 +3,7 @@
   "name": "Enroll - E-mail suggestion: Edit E-mail Address",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: the e-mail domain-suggestion modal during enrollment, choosing \"Edit E-mail Address\".\nCovers: phone entry and confirm, typing an e-mail with a misspelled domain, the modal's text and buttons (domain warning, Update To with @gmail.com, Keep, the typed address, Edit E-mail Address), then checks that the modal closes and the Add E-mail screen comes back with the typed address cleared.\nNot covered: the rest of enrollment after this screen; the two other choices (each has its own flow).",
   "folderId": "user-enrollment",
   "variables": [
     {
@@ -140,7 +141,9 @@
       ]
     }
   ],
-  "updatedAt": "2026-09-10T08:39:58.099Z",
+  "updatedAt": "2026-11-29T09:59:51.978Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",

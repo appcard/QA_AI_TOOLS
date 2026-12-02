@@ -2,6 +2,8 @@
   "name": "Account Setup - Name",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the Account Setup (first and last name) step of enrollment.\nCovers: types {{firstName}} and {{lastName}} and taps Confirm.\nNot covered: empty or invalid names, checking the screen that follows.",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "firstName",

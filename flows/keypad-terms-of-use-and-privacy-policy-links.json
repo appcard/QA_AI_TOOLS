@@ -2,6 +2,8 @@
   "name": "Keypad - Terms of Use and Privacy Policy links",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: the Terms of Use and Privacy Policy links on the welcome keypad.\nCovers: the consent line and both links are shown; each link opens its dialog over the keypad, scrolls to the end and back to the top (screenshots at each point), and closes with its X back to the keypad.\nNot covered: the wording of the documents, links on other screens, the web versions (see Web - Terms of Use and Privacy Policy pages).",
+  "approved": true,
   "folderId": "regression",
   "variables": [],
   "screens": [

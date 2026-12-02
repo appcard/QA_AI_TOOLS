@@ -24,8 +24,10 @@ export const MINI_ROOT_ID = "activity_main_mini_screen";
 
 /**
  * Returns array of nodes:
- * {text, resourceId, contentDesc, className, clickable, bounds, center, screen}
- * where `screen` is "mini" for anything inside the mini-LCD subtree, else "main".
+ * {text, resourceId, contentDesc, className, clickable, bounds, center, screen, parentId}
+ * where `screen` is "mini" for anything inside the mini-LCD subtree, else "main",
+ * and `parentId` is the short resource-id of the nearest ancestor that has one —
+ * the only handle on a view with no id of its own, which most icons are.
  */
 export function parseNodes(xml) {
   const nodes = [];
@@ -34,6 +36,7 @@ export function parseNodes(xml) {
   const tagRe = /<node\b([^>]*?)(\/?)>|<\/node>/g;
   let depth = 0;
   let miniDepth = -1; // depth at which the mini root opened; -1 = not inside it
+  const idAt = []; // idAt[d]: the nearest id among the open nodes down to depth d
   let tag;
   while ((tag = tagRe.exec(xml)) !== null) {
     if (tag[0] === "</node>") {
@@ -67,8 +70,10 @@ export function parseNodes(xml) {
         bounds: { x1, y1, x2, y2 },
         center: { x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2) },
         screen: miniDepth >= 0 ? "mini" : "main",
+        parentId: (depth > 0 && idAt[depth - 1]) || "",
       });
     }
+    idAt[depth] = resourceId.split("/").pop() || (depth > 0 && idAt[depth - 1]) || "";
     if (!selfClosing) depth++;
     else if (miniDepth === depth && resourceId.endsWith("/" + MINI_ROOT_ID)) miniDepth = -1; // empty mini root
   }
@@ -168,10 +173,12 @@ export function miniSnapshot(nodes) {
       mini: {
         view: mini.view,
         texts: mini.texts,
-        // Only what a renderer needs: where each view sits, and what it says.
+        // Only what a renderer needs: where each view sits, what it says, and enough
+        // to look its styling up (its own id, or the nearest ancestor's).
         nodes: nodes
           .filter((n) => n.screen === "mini")
-          .map(({ text, resourceId, className, bounds }) => ({ text, resourceId, className, bounds })),
+          .map(({ text, resourceId, className, bounds, parentId, enabled }) =>
+            ({ text, resourceId, className, bounds, parentId, enabled })),
       },
       note: null,
     };
@@ -184,6 +191,90 @@ export function miniSnapshot(nodes) {
     note: dialog
       ? "not in this dump — a dialog is on top, and uiautomator sees only the top window"
       : "no mini-LCD subtree in the current window",
+  };
+}
+
+// The class uiautomator would report: a custom view answers with the framework
+// widget it extends, and the renderer keys on those names.
+function dumpClass(cls) {
+  const short = cls.split(".").pop();
+  if (/Image/.test(short)) return /Button/.test(short) ? "android.widget.ImageButton" : "android.widget.ImageView";
+  if (/Button/.test(short)) return "android.widget.Button";
+  if (/EditText/.test(short)) return "android.widget.EditText";
+  if (/Text/.test(short)) return "android.widget.TextView";
+  return cls;
+}
+
+/**
+ * The mini panel's layout out of `dumpsys activity top`, for when a full-screen
+ * window hides it from accessibility (see readMini). Same {mini, note} shape as
+ * miniSnapshot, with `mini.layoutOnly` set: the dump says where every visible view
+ * sits but not what it says, so text views come back empty with `textUnknown` —
+ * the renderer draws those as bars rather than leaving holes or guessing a string.
+ *
+ * A view line reads `Class{hash flags flags l,t-r,b #id app:id/name}`, nested by
+ * indent, bounds relative to the parent. `window` is the size of the activity's own
+ * window (the view under its DecorView), which is what a dialog has to match to cover it.
+ */
+export function miniLayoutSnapshot(dump) {
+  const lineRe = /^(\s*)(\S+?)\{[0-9a-f]+ (\S+) \S+ (-?\d+),(-?\d+)-(-?\d+),(-?\d+)(?: #[0-9a-f]+ (\S+?))?(?: [^}]*)?\}/;
+  const nodes = [];
+  const open = []; // the ancestors of the current line: {indent, x, y, id}
+  let rootIndent = -1;
+  let hiddenBelow = -1; // indent of an invisible view whose subtree is being skipped
+  let window = null;
+  let atWindowTop = false; // the next view line is a window's outermost view
+  for (const line of dump.split(/\r?\n/)) {
+    const m = lineRe.exec(line);
+    if (!m) {
+      // "DecorView@266d36b[MainActivity]" heads each hierarchy, without bounds.
+      if (rootIndent < 0 && /^\s*DecorView@/.test(line)) atWindowTop = true;
+      continue;
+    }
+    const indent = m[1].length;
+    const id = m[8] || "";
+    if (rootIndent < 0) {
+      // The dump lists every task's top activity; the hierarchy last opened before
+      // the panel is the one it lives in.
+      if (atWindowTop) window = { w: +m[6] - +m[4], h: +m[7] - +m[5] };
+      atWindowTop = false;
+      if (!id.endsWith("/" + MINI_ROOT_ID)) continue;
+      rootIndent = indent;
+    } else if (indent <= rootIndent) break; // left the mini subtree
+    if (hiddenBelow >= 0 && indent > hiddenBelow) continue;
+    hiddenBelow = -1;
+    // uiautomator leaves out what is not shown; so does this.
+    if (m[3][0] !== "V") { hiddenBelow = indent; continue; }
+
+    while (open.length && open[open.length - 1].indent >= indent) open.pop();
+    const parent = open[open.length - 1];
+    // The panel's root is the origin of its own 480x320 space.
+    const x1 = parent ? parent.x + +m[4] : 0;
+    const y1 = parent ? parent.y + +m[5] : 0;
+    const x2 = x1 + (+m[6] - +m[4]);
+    const y2 = y1 + (+m[7] - +m[5]);
+    const className = dumpClass(m[2]);
+    const isText = /\.(TextView|Button|EditText)$/.test(className);
+    // The one label that is the same on every panel: the end-session tab's.
+    const text = /\.CloseButton$/.test(m[2]) ? "X" : "";
+    nodes.push({
+      text,
+      resourceId: id,
+      className,
+      bounds: { x1, y1, x2, y2 },
+      parentId: (parent && parent.id) || "",
+      enabled: m[3][2] === "E",
+      screen: "mini",
+      ...(isText && !text ? { textUnknown: true } : {}),
+    });
+    open.push({ indent, x: x1, y: y1, id: id.split("/").pop() || (parent && parent.id) || "" });
+  }
+  if (!nodes.length) return { mini: null, note: "no mini-LCD subtree in the activity's view dump" };
+  const { view } = describeMiniScreen(nodes);
+  return {
+    mini: { view, texts: [], layoutOnly: true, nodes: nodes.map(({ screen, ...n }) => n) },
+    note: "layout only — a full-screen window hides the panel's text",
+    window,
   };
 }
 

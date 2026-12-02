@@ -11,6 +11,8 @@ const state = {
   folders: [],
   flowFilter: "", // search query for the Flows sidebar list
   runFilter: "", // search query for the Run sidebar list
+  runPill: "all", // quick filter over the Run list: all | selected | failed
+  runActive: false, // a run started from this tab is in flight
   expandedFolders: new Set(),
   editingFolderId: null,
   drag: null, // { type: "flow" | "folder", id }
@@ -23,6 +25,7 @@ const state = {
   history: [], // last fetched /api/runs, so the two history views need no refetch
   historyByTest: false, // History tab: roll the runs up per test instead of listing them
   home: true, // landing page: welcome text only, no flow list beside it
+  health: { serial: "", data: null, busy: false }, // battery + foreground of the selected device (home card)
   screens: [], // reusable assertion targets
   editingScreen: null,
   screenSections: [], // section-name registry
@@ -67,7 +70,7 @@ const STEP_TYPES = {
   assertMatches: { label: "Check text matches a pattern", fields: [{ k: "value", t: "text", req: 1, ph: "e.g. points_total" }, { k: "pattern", t: "text", req: 1, ph: String.raw`^\d{3}-\d{3}$` }, { k: "by", t: "select", opts: ["id", "text", "desc"] }, { k: "exact", t: "check" }] },
   scrollTo: { label: "Scroll until something is visible", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }, { k: "max", t: "num", ph: "8" }, { k: "wait", t: "num", ph: "700" }] },
   tapWhilePresent: { label: "Tap until it is gone", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }, { k: "max", t: "num", ph: "30" }, { k: "wait", t: "num", ph: "1500" }, { k: "whileId", t: "text", ph: "optional" }] },
-  tap: { label: "Tap exact coordinates", fields: [{ k: "x", t: "num", req: 1 }, { k: "y", t: "num", req: 1 }] },
+  tap: { label: "Tap exact coordinates", fields: [{ k: "x", t: "num", req: 1 }, { k: "y", t: "num", req: 1 }, { k: "mini", t: "check" }] },
   inputText: { label: "Type text", fields: [{ k: "value", t: "text", req: 1 }] },
   enterNumber: { label: "Enter a number on the keypad", fields: [{ k: "value", t: "text", req: 1, ph: "4132300001 or {{phone}}" }] },
   pressKey: { label: "Press a hardware key", fields: [{ k: "key", t: "select", opts: ["back", "home", "enter", "tab", "del", "menu"] }] },
@@ -79,6 +82,8 @@ const STEP_TYPES = {
   assertNotVisible: { label: "Check something is NOT on screen", fields: [{ k: "value", t: "text", req: 1 }, { k: "by", t: "select", opts: ["text", "id", "desc"] }, { k: "exact", t: "check" }] },
   screenshot: { label: "Take a screenshot", fields: [{ k: "name", t: "text", ph: "e.g. after-login" }] },
   abCapture: { label: "Capture for the A/B report", fields: [{ k: "value", t: "text", ph: "e.g. credit-card" }, { k: "wait", t: "num", ph: "0" }] },
+  checkDeviceBranch: { label: "Check which branch the terminal is on", fields: [{ k: "expectBranchId", t: "text", ph: "optional, e.g. 9138 or {{targetBranchId}}" }, { k: "expectNotBranchId", t: "text", ph: "optional" }, { k: "mode", t: "select", opts: ["current", "relaunch", "wait"] }, { k: "saveAs", t: "text", ph: "device" }, { k: "timeout", t: "num", ph: "60000 (wait: 900000)" }] },
+  provisionDevice: { label: "Provision the terminal to a branch", fields: [{ k: "branchId", t: "text", req: 1, ph: "e.g. 9138 or {{targetBranchId}}" }, { k: "laneType", t: "select", opts: ["lane_number", "appcard_lane_id"] }, { k: "laneId", t: "text", ph: "e.g. 3 (not for JBrain)" }, { k: "ifOnBranch", t: "select", opts: ["provision", "skip", "fail"] }, { k: "onConflict", t: "select", opts: ["fail", "force"] }, { k: "extra", t: "check" }, { k: "jbrain", t: "check" }, { k: "merchantId", t: "text", ph: "optional — looked up from the branch" }, { k: "serial", t: "text", ph: "blank = the terminal's own serial" }, { k: "saveAs", t: "text", ph: "provisionCode" }] },
 };
 
 // One plain-English line per step. The editor rows, the inspector and the run log
@@ -91,12 +96,19 @@ const STEP_GROUPS = [
   ["Pictures & reports", ["screenshot", "abCapture"]],
   ["When tapping by text isn't enough", ["tapId", "tapDesc", "tapIfPresent", "tapWhilePresent", "scrollTo", "waitForId"]],
   ["Device & app", ["tap", "swipe", "pressKey", "launchApp", "forceStop"]],
+  ["Provisioning (Support Tool, preprod)", ["checkDeviceBranch", "provisionDevice"]],
 ];
 
 
 // ---------- Utilities ----------
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+// A glyph from the sprite in index.html, as markup for el()'s html argument.
+const icon = (name, cls = "") => `<svg class="icon ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+// A centred icon + title + line for an empty list (no runs, no matches...).
+const emptyState = (ic, title, text) =>
+  el("div", "empty-state", `<span class="empty-ic">${icon(ic)}</span><b>${escapeHtml(title)}</b>${text ? `<span>${escapeHtml(text)}</span>` : ""}`);
+const escapeHtml = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function toast(msg, err = false) {
   const t = $("#toast");
   t.textContent = msg; t.className = "toast" + (err ? " err" : "");
@@ -196,7 +208,7 @@ async function loadDevices() {
         // A user-given name wins over the model, which is the same string on every
         // unit. Network-attached terminals are flagged so it is obvious which entry
         // is the cable and which is the Wi-Fi link when both are present.
-        const label = (d.name || d.model || d.serial) + (isWirelessSerial(d.serial) ? " \u{1F4F6}" : "");
+        const label = (d.name || d.model || d.serial) + (isWirelessSerial(d.serial) ? " (Wi-Fi)" : "");
         const o = el("option", null, label);
         o.value = d.serial;
         o.title = `${d.model || "device"} · ${d.serial}`;
@@ -216,15 +228,30 @@ async function loadDevices() {
       : "adb error: " + e.message;
   }
 }
+// The picker may cut a long name short ("…"), so its tooltip always carries the
+// whole name of the chosen device.
+function syncDeviceTitle() {
+  const sel = $("#deviceSelect");
+  const o = sel && sel.selectedOptions[0];
+  if (sel) sel.title = o && o.value ? `${o.textContent} — ${o.title}` : "Device to run on";
+}
 function updateDeviceMeta() {
+  syncDeviceTitle();
   const d = state.devices.find((x) => x.serial === state.activeSerial);
   const link = d && isWirelessSerial(d.serial) ? " · Wi-Fi" : "";
   const meta = $("#deviceMeta");
-  meta.textContent = d ? `Android ${d.androidVersion || "?"} · ${d.serial}${link}` : "";
+  meta.textContent = d ? `Android ${d.androidVersion || "?"} · ${d.serial}${link}` : "No device connected";
   // The model no longer shows in the dropdown once the device is named, and the
   // top bar has no room for it — so it lives in the tooltip.
   meta.title = d && d.model ? d.model : "";
+  $(".device-picker")?.classList.toggle("none", !d);
+  if (d && isWirelessSerial(d.serial)) store.set(LAST_WIFI_KEY, d.serial);
   syncLiveMirror();
+  renderRunEmpty();
+  renderHomeDevice();
+  renderHomeStats();
+  if (state.health.serial !== state.activeSerial) refreshDeviceHealth();
+  syncPip();
 }
 
 // ---------- Device names ----------
@@ -283,7 +310,7 @@ async function renderWirelessKnown() {
     row.appendChild(info);
     const toggle = el("button", "btn small", online ? "Disconnect" : "Connect");
     toggle.onclick = () => (online ? wirelessDisconnect(k.serial, false) : wirelessConnect(k.host, k.port));
-    const forget = el("button", "icon-btn", "&times;");
+    const forget = el("button", "icon-btn", icon("x"));
     forget.title = "Forget this terminal (stops auto-reconnect)";
     forget.onclick = () => wirelessDisconnect(k.serial, true);
     row.append(toggle, forget);
@@ -410,27 +437,46 @@ async function wirelessDisconnect(serial, forget) {
 // half of the image is drawn from the nodes' bounds and text. It is a wireframe,
 // not a capture, and the image says so rather than passing it off as one.
 const MINI_SRC = { w: 480, h: 320 }; // the mini subtree's layout box
-// The panel's own colours come from the skin the terminal downloads at runtime and
-// nothing readable on the device reports them — so these are sampled off the main
-// screen, which wears the same skin: near-black text and indigo accents on a light
-// grey-lavender ground. Tune them here if a unit's skin looks different.
+// The panel's theme. Its views are coloured by role, and the terminal's configuration
+// fills the roles in (front_end_data.dynamic_style — these are the values every unit
+// here is served; change them if a merchant's theme differs). Text is the accent
+// colour unless a layout says otherwise, buttons are filled with the primary, and the
+// ground is the primary at the theme's 10% background alpha over white.
+const MINI_THEME = { primary: "#8084e9", accent: "#627278", benefit: "#1e283c" };
 const MINI_COLORS = {
-  bg: "#f2f2fd",     // main screen's background
-  edge: "#d9d8d6",   // its divider grey
-  text: "#141414",   // its body text
-  note: "#3c4aa6",   // its indigo — secondary text and our own notes
-  faint: "#8084e9",  // the lighter indigo, for placeholder labels
+  bg: "#f2f2fd",              // primary @ background_alpha
+  edge: "#d9d8d6",            // the main screen's divider grey
+  text: MINI_THEME.accent,
+  note: "#3c4aa6",            // our own notes, where the panel could not be read
+  faint: "#8084e9",           // placeholder labels
+  close: "#d0021b",           // the end-session X; the APK's own value wins (skin.colors)
 };
+// What the glass does to those pixels. The panel is a small SPI LCD with a cold white
+// point, so the near-white ground reads light blue and the slate text reads blue on
+// the unit. Multiplied over the finished drawing; set to null to see the frame exactly
+// as the app sends it.
+const MINI_PANEL_TINT = "#a8ccf5";
 // Layouts name each view's colour and font by role (see tools/mini-skin). Only some
-// views carry one — the rest take the skin's default, which is the body colour here.
+// views carry one — the rest take the default, which is the accent. "white" is left
+// out on purpose: it sits on a coloured ground the view tree does not describe, and
+// white on the panel's own ground would simply vanish.
 const MINI_ROLE_COLORS = {
-  primary: MINI_COLORS.note, accent: MINI_COLORS.faint, footer: MINI_COLORS.note,
-  benefit: "#e86c0c", indication: "#2ea043", indication_bad: "#e5484d",
-  indication_warning: "#d29922", transparent: null,
+  primary: MINI_THEME.primary, accent: MINI_THEME.accent, footer: MINI_COLORS.note,
+  benefit: MINI_THEME.benefit, general: "#465adc", black: "#000000",
+  indication: "#599f08", indication_bad: "#aa0014", indication_warning: "#e5ab00",
+  transparent: null,
 };
 const MINI_ROLE_WEIGHTS = { light: 300, regular: 400, bold: 700, heavy: 800 };
-const miniFont = (style, px) =>
-  `${style.font === "italic" ? "italic " : ""}${MINI_ROLE_WEIGHTS[style.font] || 400} ${px}px ${SHOT_FONT}`;
+// The panel's Styleable*Mini views are set in Lato, which the skin carries; a plain
+// TextView in a layout gets the system face, as it does on the terminal.
+const MINI_FONT = "NTR Mini Lato";
+const miniFont = (style, px) => {
+  const lato = style.mini || style.lato || !Object.keys(style).length;
+  return `${style.font === "italic" ? "italic " : ""}${MINI_ROLE_WEIGHTS[style.font] || 400} ${px}px ` +
+    (lato ? `"${MINI_FONT}", ${SHOT_FONT}` : SHOT_FONT);
+};
+// What a layout-only frame is, wherever one is labelled.
+const MINI_LAYOUT_ONLY = "layout only: a full-screen dialog hides the panel's text from adb, bars stand in for it";
 const SHOT_PAD = 24;
 const SHOT_FONT = "system-ui, -apple-system, Segoe UI, sans-serif";
 
@@ -466,11 +512,21 @@ function wrapToWidth(ctx, text, maxW) {
   return lines.length ? lines : [""];
 }
 
-// The app's own numbers for the panel's views — text sizes, gravity, padding, icon
-// PNGs — pulled out of the terminal APK by tools/mini-skin/extract.mjs. Without it
+// The app's own numbers for the panel's views — text sizes, gravity, padding, icons,
+// fonts — pulled out of the terminal APK by tools/mini-skin/extract.mjs. Without it
 // the panel is still drawn, just with guessed sizes.
-const miniSkin = { views: {}, byText: {}, images: {} };
+const miniSkin = { views: {}, byText: {}, images: {}, colors: {}, fonts: {} };
 const miniIcons = {}; // drawable name -> decoded Image, once it has loaded
+// Icons the panel downloads at runtime, so the APK has no pixels for them: our own
+// stand-ins, by view id. Kept here rather than in skin.json, which extract.mjs rewrites.
+const MINI_EXTRA_ICONS = {
+  mini_view_welcome_provisioning_button: "img/ic_settings_gear.svg",
+};
+for (const [id, file] of Object.entries(MINI_EXTRA_ICONS)) {
+  const img = new Image();
+  img.onload = () => (miniIcons["extra:" + id] = img);
+  img.src = "mini-skin/" + file;
+}
 (async () => {
   try {
     const skin = await (await fetch("mini-skin/skin.json")).json();
@@ -480,24 +536,57 @@ const miniIcons = {}; // drawable name -> decoded Image, once it has loaded
       img.onload = () => (miniIcons[name] = img);
       img.src = "mini-skin/" + file;
     }
+    // A canvas only uses a face that has finished loading, so fetch them up front.
+    for (const [role, file] of Object.entries(skin.fonts || {})) {
+      const face = new FontFace(MINI_FONT, `url("mini-skin/${file}")`, {
+        weight: String(MINI_ROLE_WEIGHTS[role] || 400),
+        style: role === "italic" ? "italic" : "normal",
+      });
+      face.load().then((f) => document.fonts.add(f)).catch(() => {});
+    }
   } catch { /* not extracted on this checkout — fall back to the guessed layout */ }
 })();
 
-const miniStyleOf = (n) =>
-  miniSkin.views[(n.resourceId || "").split("/").pop()] || miniSkin.byText[n.text] || {};
+// A view's styling: by its own id, else as the first of its class under the nearest
+// ancestor that has an id (how icons are found), else by the string it shows.
+const miniStyleOf = (n, nodes) =>
+  miniSkin.views[(n.resourceId || "").split("/").pop()] ||
+  (n.resourceId ? null : miniSkin.views[`${miniParentId(n, nodes)}>${(n.className || "").split(".").pop()}`]) ||
+  miniSkin.byText[n.text] || {};
+
+// The nearest ancestor's id. Captures recorded before the server sent one carry only
+// the flat node list, so there it is worked out from the list itself: nodes come in
+// tree order, so the ancestor is the last earlier node with an id that encloses this one.
+function miniParentId(n, nodes = []) {
+  if (n.parentId != null) return n.parentId;
+  const b = n.bounds;
+  for (let i = nodes.indexOf(n) - 1; i >= 0; i--) {
+    const p = nodes[i];
+    if (p.resourceId && p.bounds.x1 <= b.x1 && p.bounds.y1 <= b.y1 && p.bounds.x2 >= b.x2 && p.bounds.y2 >= b.y2)
+      return p.resourceId.split("/").pop();
+  }
+  return "";
+}
 
 // One view's text, at the size and alignment the app gives it. Wrapped to the view's
 // own box and shrunk only when the real size genuinely does not fit — which is what
 // the panel itself does with maxLines + ellipsize.
 function drawMiniText(ctx, text, box, style, px) {
   const pad = (style.padding || 0) * box.scale;
-  const maxW = Math.max(8, box.w - pad * 2);
+  const padL = (style.padL ?? style.padding ?? 0) * box.scale;
+  const padR = (style.padR ?? style.padding ?? 0) * box.scale;
+  const maxW = Math.max(8, box.w - padL - padR);
   let lines;
   for (;; px--) {
     ctx.font = miniFont(style, px);
-    lines = wrapToWidth(ctx, text, maxW);
+    // A wrap_content view is exactly as wide as its text was on the terminal, and a
+    // browser's glyph widths differ by a hair — without the slack such a label
+    // wraps, or shrinks, for the sake of a pixel.
+    lines = wrapToWidth(ctx, text, maxW * 1.05 + 1);
     const capped = style.maxLines ? lines.slice(0, style.maxLines) : lines;
-    if (px <= 8 || (capped.length === lines.length && lines.length * px * 1.25 <= box.h - pad)) {
+    // A wrap_content view is barely taller than its text, so the last line is
+    // counted at the text's own height, not a full line's.
+    if (px <= 8 || (capped.length === lines.length && (lines.length - 1) * px * 1.25 + px <= box.h - pad + 1)) {
       lines = capped;
       break;
     }
@@ -505,13 +594,195 @@ function drawMiniText(ctx, text, box, style, px) {
   const align = style.align || "center";
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
-  const tx = align === "left" ? box.x + pad : align === "right" ? box.x + box.w - pad : box.x + box.w / 2;
+  const tx = align === "left" ? box.x + padL
+    : align === "right" ? box.x + box.w - padR
+    : box.x + padL + maxW / 2;
   const blockH = (lines.length - 1) * px * 1.25;
   const valign = style.valign || "middle";
   const ty = valign === "top" ? box.y + pad + px / 2
     : valign === "bottom" ? box.y + box.h - pad - blockH - px / 2
     : box.y + box.h / 2 - blockH / 2;
   lines.forEach((line, i) => ctx.fillText(line, tx, ty + i * px * 1.25));
+}
+
+// Stands in for an image the panel is showing but we cannot read: a soft tile with
+// a picture glyph, so the spot reads as "an image lives here" rather than as a hole
+// in the drawing. The view's name goes under the glyph when there is room for it.
+function drawMiniImagePlaceholder(ctx, box, id) {
+  const { x, y, w, h } = box;
+  const r = Math.min(8 * box.scale, w / 5, h / 5);
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+  ctx.fillStyle = "rgba(128, 132, 233, .16)";
+  ctx.fill();
+
+  let label = "";
+  const labelPx = Math.min(11 * box.scale, h * 0.16);
+  if (id && h > 40 * box.scale) {
+    ctx.font = `${labelPx}px ${SHOT_FONT}`;
+    if (labelPx >= 8 && ctx.measureText(id).width <= w - 8) label = id;
+  }
+  // The glyph: a framed picture — sun top-left, two hills along the bottom.
+  const g = Math.min(w * 0.5, (h - (label ? labelPx * 1.6 : 0)) * 0.5, 44 * box.scale);
+  const gx = x + w / 2 - g / 2;
+  const gy = y + (h - (label ? labelPx * 1.6 : 0)) / 2 - g * 0.4;
+  const gh = g * 0.8;
+  ctx.strokeStyle = MINI_COLORS.faint;
+  ctx.fillStyle = MINI_COLORS.faint;
+  ctx.lineWidth = Math.max(1, g / 14);
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(gx, gy, g, gh, g / 8);
+  else ctx.rect(gx, gy, g, gh);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(gx + g * 0.3, gy + gh * 0.32, g * 0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(gx + g * 0.1, gy + gh * 0.85);
+  ctx.lineTo(gx + g * 0.38, gy + gh * 0.55);
+  ctx.lineTo(gx + g * 0.55, gy + gh * 0.72);
+  ctx.lineTo(gx + g * 0.7, gy + gh * 0.45);
+  ctx.lineTo(gx + g * 0.9, gy + gh * 0.85);
+  ctx.stroke();
+  if (label) {
+    ctx.font = `${labelPx}px ${SHOT_FONT}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x + w / 2, gy + gh + labelPx * 1.1);
+  }
+}
+
+// Text the panel is showing but that could not be read — a layout-only frame, taken
+// while a full-screen window hid the panel from accessibility. A bar where the text
+// sits says "something is written here" without inventing what.
+function drawMiniTextBar(ctx, box, style, color, alpha = 0.3) {
+  const padL = (style.padL ?? style.padding ?? 0) * box.scale;
+  const padR = (style.padR ?? style.padding ?? 0) * box.scale;
+  const room = box.w - padL - padR;
+  if (room < 6 * box.scale) return; // a view that is all padding holds no text
+  // A wrap_content view is as wide as its text; one that fills the panel is not, so
+  // its bar is kept to a label's length.
+  const w = Math.min(room, 220 * box.scale);
+  const h = Math.min((style.textSize || 26) * box.scale * 0.5, box.h * 0.6);
+  const align = style.align || "center";
+  const x = align === "left" ? box.x + padL
+    : align === "right" ? box.x + box.w - padR - w
+    : box.x + padL + (room - w) / 2;
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, box.y + (box.h - h) / 2, w, h, h / 2);
+  else ctx.rect(x, box.y + (box.h - h) / 2, w, h);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Which kind of button a node is: "close" (the end-session X in the frame's corner),
+// "primary" (the theme-coloured ones the views build), or "plain" (a bare Button a
+// layout uses as a link — text only). Views built in code have no layout entry, and
+// those are the primary kind.
+function miniButtonKind(n, style) {
+  if (!/\.Button$/.test(n.className || "")) return null;
+  if (style.button) return style.button;
+  return n.text === "X" && n.bounds.y1 === 0 ? "close" : "primary";
+}
+
+function drawMiniButton(ctx, n, box, style, kind) {
+  const { x, y, w, h, scale } = box;
+  const shape = (radii) => {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, radii);
+    else ctx.rect(x, y, w, h);
+  };
+  ctx.save();
+  // A disabled button keeps its shape and fades, at the theme's disabled alpha.
+  if (n.enabled === false) ctx.globalAlpha = 0.3;
+  if (kind === "close") {
+    // bg_close_button: a solid tab hanging off the top edge, bottom corners rounded.
+    shape([0, 0, 9 * scale, 9 * scale]);
+    ctx.fillStyle = miniSkin.colors.close || MINI_COLORS.close;
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    drawMiniText(ctx, n.text, box, { font: "bold", maxLines: 1 }, Math.round((style.textSize || 21) * scale));
+  } else {
+    const filled = style.fill !== false;
+    if (kind === "primary") {
+      shape(8 * scale);
+      ctx.fillStyle = filled ? MINI_THEME.primary : "#ffffff";
+      ctx.fill();
+      if (!filled) {
+        ctx.lineWidth = 2 * scale;
+        ctx.strokeStyle = MINI_THEME.primary;
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = kind === "plain" ? style.textColor || MINI_COLORS.text : filled ? "#ffffff" : MINI_THEME.primary;
+    // A button built in code is given the panel's 32px and one line.
+    const label = { mini: true, padding: 5, ...style, align: "center", valign: "middle", maxLines: 1 };
+    if (n.textUnknown) drawMiniTextBar(ctx, box, label, ctx.fillStyle, 0.6);
+    else drawMiniText(ctx, n.text, box, label, Math.round((style.textSize || 32) * scale));
+  }
+  ctx.restore();
+}
+
+// The amount keypad (cash back, and any other mini number entry) has two icon-only
+// ImageButtons with no id and no label: backspace at the right end of the entry
+// field and enter in the keypad's bottom-right corner. They are told apart by the
+// container they sit in.
+function miniKeypadKey(n, nodes) {
+  if (!/ImageButton$/.test(n.className || "") || n.text || n.resourceId) return null;
+  const inside = (id) => nodes.some((p) => (p.resourceId || "").endsWith("/" + id)
+    && p.bounds.x1 <= n.bounds.x1 && p.bounds.y1 <= n.bounds.y1
+    && p.bounds.x2 >= n.bounds.x2 && p.bounds.y2 >= n.bounds.y2);
+  if (inside("mini_view_input_text")) return "backspace";
+  if (inside("mini_view_input_keypad")) return "enter";
+  return null;
+}
+
+function drawMiniKeypadKey(ctx, box, kind) {
+  const { x, y, w, h, scale } = box;
+  ctx.save();
+  ctx.fillStyle = MINI_THEME.primary;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (kind === "enter") {
+    // A filled key with a white check mark.
+    ctx.fillRect(x, y, w, h);
+    const s = Math.min(w, h) * 0.32;
+    const cx = x + w / 2, cy = y + h / 2;
+    ctx.lineWidth = Math.max(2, 5 * scale);
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy);
+    ctx.lineTo(cx - s * 0.3, cy + s * 0.7);
+    ctx.lineTo(cx + s, cy - s * 0.65);
+    ctx.stroke();
+  } else {
+    // Backspace: a tag pointing left, a white X in its body.
+    const th = h * 0.62, tw = Math.min(w * 0.8, th * 1.75);
+    const right = x + w - 6 * scale, left = right - tw, top = y + (h - th) / 2;
+    const tip = th * 0.42, r = 5 * scale;
+    ctx.beginPath();
+    ctx.moveTo(left, top + th / 2);
+    ctx.lineTo(left + tip, top);
+    ctx.lineTo(right - r, top);
+    ctx.quadraticCurveTo(right, top, right, top + r);
+    ctx.lineTo(right, top + th - r);
+    ctx.quadraticCurveTo(right, top + th, right - r, top + th);
+    ctx.lineTo(left + tip, top + th);
+    ctx.closePath();
+    ctx.fill();
+    const cx = (left + tip + right) / 2, cy = top + th / 2, s = th * 0.2;
+    ctx.lineWidth = Math.max(2, 4.5 * scale);
+    ctx.beginPath();
+    ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s);
+    ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawMiniPanel(ctx, x, y, w, h, mini, note) {
@@ -554,40 +825,43 @@ function drawMiniPanel(ctx, x, y, w, h, mini, note) {
     if (bw <= 1 || bh <= 1) continue;
     const cx = (b.x1 * sx + b.x2 * sx) / 2;
     const cy = (b.y1 * sy + b.y2 * sy) / 2;
-    const style = miniStyleOf(n);
+    const style = miniStyleOf(n, mini.nodes);
     const box = { x: b.x1 * sx, y: b.y1 * sy, w: bw, h: bh, scale: sy };
-    const icon = style.image && miniIcons[style.image];
-    if (n.text) {
-      // A role the layout named wins; everything else is the skin's body colour.
+    const icon = (style.image && miniIcons[style.image])
+      || miniIcons["extra:" + (n.resourceId || "").split("/").pop()];
+    const button = miniButtonKind(n, style);
+    if (button) {
+      drawMiniButton(ctx, n, box, style, button);
+    } else if (n.text) {
+      // A colour the layout wrote in wins, then a role it named; everything else is
+      // the accent. White is skipped for the reason MINI_ROLE_COLORS gives.
       const role = style.color && MINI_ROLE_COLORS[style.color];
       if (role === null) continue; // transparent: the app draws nothing here
-      ctx.fillStyle = role || MINI_COLORS.text;
+      const fixed = style.textColor !== "#ffffff" && style.textColor;
+      ctx.fillStyle = fixed || role || MINI_COLORS.text;
       // The app's own text size where the APK gave us one; otherwise fill the box.
       drawMiniText(ctx, n.text, box, style,
                    Math.round(style.textSize ? style.textSize * sy : Math.min(bh * 0.62, 30)));
+    } else if (n.textUnknown) {
+      const role = style.color && MINI_ROLE_COLORS[style.color];
+      if (role !== null) drawMiniTextBar(ctx, box, style, role || MINI_COLORS.text);
     } else if (icon) {
       // A real icon out of the APK, drawn centre-inside like an ImageView would.
       const k = Math.min(bw / icon.width, bh / icon.height);
       ctx.drawImage(icon, cx - (icon.width * k) / 2, cy - (icon.height * k) / 2,
                     icon.width * k, icon.height * k);
+    } else if (miniKeypadKey(n, mini.nodes)) {
+      drawMiniKeypadKey(ctx, box, miniKeypadKey(n, mini.nodes));
     } else if (/Image(View|Button)$/.test(n.className)) {
       // An image with no pixels of ours — the panel loads most of them from the
       // skin it downloads, so all we have is where it sits and what it is called.
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = MINI_COLORS.faint;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(box.x, box.y, bw, bh);
-      ctx.setLineDash([]);
-      const id = (n.resourceId || "").split("/").pop();
-      ctx.fillStyle = MINI_COLORS.faint;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      // Only when the name actually fits — a label spilling out of its box reads
-      // as a rendering bug rather than as "an icon lives here".
-      if (id && bh > 14 && fitFont(ctx, id, bw - 6, Math.min(bh * 0.4, 14)) > 8) {
-        ctx.fillText(id, cx, cy);
-      }
+      drawMiniImagePlaceholder(ctx, box, (n.resourceId || "").split("/").pop());
     }
+  }
+  if (MINI_PANEL_TINT) {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = MINI_PANEL_TINT;
+    ctx.fillRect(0, 0, w, h);
   }
   ctx.restore();
 }
@@ -624,7 +898,8 @@ function composeShot(mainImg, shot) {
   ctx.fillStyle = "#8b93a7";
   ctx.font = `16px ${SHOT_FONT}`;
   const view = shot.mini ? ` — ${shot.mini.view}` : "";
-  ctx.fillText(`Mini LCD${view} · drawn from the view tree (adb cannot capture this panel)`,
+  const how = shot.mini && shot.mini.layoutOnly ? MINI_LAYOUT_ONLY : "drawn from the view tree (adb cannot capture this panel)";
+  ctx.fillText(`Mini LCD${view} · ${how}`,
                miniX, miniY - labelH / 2);
   drawMiniPanel(ctx, miniX, miniY, miniW, miniH, shot.mini, shot.miniNote);
   return canvas;
@@ -636,7 +911,9 @@ function miniCanvas(mini, note, scale = 2) {
   const canvas = el("canvas");
   canvas.width = MINI_SRC.w * scale;
   canvas.height = MINI_SRC.h * scale;
-  canvas.title = "Mini LCD — drawn from the view tree; adb cannot capture this panel";
+  canvas.title = mini && mini.layoutOnly
+    ? "Mini LCD — " + MINI_LAYOUT_ONLY
+    : "Mini LCD — drawn from the view tree; adb cannot capture this panel";
   drawMiniPanel(canvas.getContext("2d"), 0, 0, canvas.width, canvas.height, mini, note);
   return canvas;
 }
@@ -660,7 +937,7 @@ async function captureScreens() {
   const btn = $("#screenshotBtn");
   const label = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = "📸 …";
+  btn.textContent = "Saving…";
   try {
     const shot = await api("/api/screenshot?serial=" + encodeURIComponent(state.activeSerial));
     const canvas = composeShot(await loadImage(shot.main), shot);
@@ -693,6 +970,8 @@ async function loadFlows() {
   state.timings = timings || {};
   renderFlowList();
   renderRunFlowList();
+  renderHomeResume();
+  renderHomeStats();
   refreshFlowValidations(); // warn badges; does not block the list
 }
 
@@ -712,7 +991,7 @@ const folderFlows = (folderId) => state.flows.filter((f) => flowFolderId(f) === 
 // Case-insensitive match of a flow against a search query (name, app id, tags).
 function flowMatches(flow, q) {
   if (!q) return true;
-  const hay = [flow.name, flow.appId, ...(flow.tags || [])].filter(Boolean).join(" ").toLowerCase();
+  const hay = [flow.name, flow.appId, flow.description, ...(flow.tags || [])].filter(Boolean).join(" ").toLowerCase();
   return hay.includes(q);
 }
 
@@ -722,6 +1001,33 @@ function timingLabel(flowId) {
   const t = state.timings[flowId];
   if (!t || !t.samples) return "not timed yet";
   return `last ${fmtDuration(t.lastMs)} · avg ${fmtDuration(t.avgMs)} (${t.samples} run${t.samples === 1 ? "" : "s"})`;
+}
+
+// Average run time across a set of tests: the per-test mean, and the total —
+// the sum of each test's own average, i.e. roughly how long running them all
+// takes. Only tests with a passing run have an average; `timed` says how many.
+function avgTotals(ids) {
+  let totalMs = 0, timed = 0;
+  for (const id of ids) {
+    const t = state.timings[id];
+    if (t && t.avgMs > 0) { totalMs += t.avgMs; timed++; }
+  }
+  return { totalMs, timed, count: ids.length, perTestMs: timed ? Math.round(totalMs / timed) : null };
+}
+// "avg 1m 5s / test · ~12m total" (with "(3 of 5 timed)" when some never passed).
+function avgTotalsLabel(a, repeat = 1) {
+  if (!a.timed) return "not timed yet";
+  const parts = [`avg ${fmtDuration(a.perTestMs)} / test`, `~${fmtDuration(a.totalMs * repeat)} total`];
+  if (a.timed < a.count) parts.push(`(${a.timed} of ${a.count} timed)`);
+  return parts.join(" · ");
+}
+// Small pill on a folder row: the folder's total, with the breakdown on hover.
+function folderTimePill(ids) {
+  const a = avgTotals(ids);
+  if (!a.timed) return null;
+  const pill = el("span", "folder-time", "~" + fmtDuration(a.totalMs));
+  pill.title = avgTotalsLabel(a);
+  return pill;
 }
 
 // The flow's last few results as coloured squares, oldest on the left. Gives the
@@ -754,6 +1060,10 @@ function renderFlowList() {
     return;
   }
   makeDropTarget(ul, null); // top level
+  if (state.flows.length) {
+    const a = avgTotals(state.flows.map((f) => f.id));
+    ul.appendChild(el("li", "flow-totals", `${a.count} test${a.count === 1 ? "" : "s"} · ${avgTotalsLabel(a)}`));
+  }
   for (const folder of childFolders(null)) ul.appendChild(folderNode(folder, 0));
   for (const flow of folderFlows(null)) ul.appendChild(flowNode(flow, 0));
   if (!state.folders.length && !state.flows.length)
@@ -767,6 +1077,19 @@ function renderFlowSelectBar() {
   $("#flowSelectCount").textContent = `${n} selected`;
 }
 
+// Flow name colour in the Flows list and Run picker: purple for a building block,
+// otherwise green when approved and orange until then.
+const flowColorClass = (flow) => flow.buildingBlock === true ? "flow-block"
+  : flow.approved === true ? "flow-approved-yes" : "flow-approved-no";
+// Folder name colour: green when every flow in it (subfolders included) is
+// approved, orange when any is not, plain when the folder holds no flows.
+// Building blocks don't count; a folder holding only building blocks is purple.
+function folderApprovalClass(ids) {
+  if (!ids.length) return "";
+  const tests = ids.map(flowById).filter((f) => f && f.buildingBlock !== true);
+  if (!tests.length) return " flow-block";
+  return tests.every((f) => f.approved === true) ? " flow-approved-yes" : " flow-approved-no";
+}
 function folderNode(folder, depth) {
   const li = el("li", "folder-node");
   makeDropTarget(li, folder.id);
@@ -791,18 +1114,20 @@ function folderNode(folder, depth) {
   };
   row.append(
     cb,
-    el("span", "caret", expanded ? "▾" : "▸"),
-    el("span", "folder-name", "📁 " + folder.name)
+    el("span", "caret" + (expanded ? " open" : ""), icon("chevron")),
+    el("span", "folder-name" + folderApprovalClass(ids), icon("folder") + escapeHtml(folder.name))
   );
   const count = folderFlows(folder.id).length;
   if (count) row.appendChild(el("span", "folder-count", String(count)));
+  const time = folderTimePill(ids);
+  if (time) row.appendChild(time);
 
   const ctrls = el("span", "folder-ctrls");
-  const addBtn = el("button", "icon-btn", "＋"); addBtn.title = "New subfolder";
+  const addBtn = el("button", "icon-btn", icon("plus")); addBtn.title = "New subfolder"; addBtn.setAttribute("aria-label", "New subfolder");
   addBtn.onclick = (e) => { e.stopPropagation(); openFolderModal(null, folder.id); };
-  const editBtn = el("button", "icon-btn", "✎"); editBtn.title = "Rename / move";
+  const editBtn = el("button", "icon-btn", icon("pencil")); editBtn.title = "Rename / move"; editBtn.setAttribute("aria-label", "Rename or move folder");
   editBtn.onclick = (e) => { e.stopPropagation(); openFolderModal(folder); };
-  const delBtn = el("button", "icon-btn", "×"); delBtn.title = "Delete folder";
+  const delBtn = el("button", "icon-btn", icon("trash")); delBtn.title = "Delete folder"; delBtn.setAttribute("aria-label", "Delete folder");
   delBtn.onclick = (e) => { e.stopPropagation(); deleteFolder(folder.id); };
   ctrls.append(addBtn, editBtn, delBtn);
   row.appendChild(ctrls);
@@ -838,7 +1163,9 @@ function flowNode(flow, depth) {
   if (state.current && state.current.id === flow.id) li.classList.add("active");
   li.style.paddingLeft = 12 + depth * 14 + "px";
   li.draggable = true;
-  li.title = flow.name;
+  li.title = flowTooltip(flow);
+  // Name colour shows sign-off: green once approved, orange until then.
+  li.classList.add(flowColorClass(flow));
   const fname = el("div", "fname");
   // Tick to build up a selection for "Copy to folder…" (same pattern as the Run
   // picker). The click is kept off the row so ticking doesn't also open the flow.
@@ -1189,10 +1516,231 @@ function newFlow() {
   renderEditor();
   renderFlowList();
 }
+// ---------- New test with AI ----------
+function openAiModal() {
+  $("#aiStatus").classList.add("hidden");
+  $("#aiGenerate").disabled = false;
+  // Ask which folder the test goes in. Keep the last pick while the modal is reused.
+  const sel = $("#aiFolder");
+  const prev = sel.value;
+  sel.innerHTML = "";
+  const ask = el("option", null, "Choose a folder…"); ask.value = "__choose__"; ask.disabled = true;
+  sel.appendChild(ask);
+  const rootOpt = el("option", null, "— None (top level) —"); rootOpt.value = "";
+  sel.appendChild(rootOpt);
+  for (const f of orderedFolders()) {
+    const o = el("option", null, " ".repeat(f.depth * 3) + f.name);
+    o.value = f.id;
+    sel.appendChild(o);
+  }
+  const newOpt = el("option", null, "+ New folder…"); newOpt.value = "__new__";
+  sel.appendChild(newOpt);
+  sel.value = [...sel.options].some((o) => o.value === prev && !o.disabled) ? prev : "__choose__";
+  // Where a new folder goes: top level or inside any existing folder.
+  const parentSel = $("#aiNewFolderParent");
+  const prevParent = parentSel.value;
+  parentSel.innerHTML = "";
+  const top = el("option", null, "top level"); top.value = ""; parentSel.appendChild(top);
+  for (const f of orderedFolders()) {
+    const o = el("option", null, " ".repeat(f.depth * 3) + f.name);
+    o.value = f.id;
+    parentSel.appendChild(o);
+  }
+  parentSel.value = [...parentSel.options].some((o) => o.value === prevParent) ? prevParent : "";
+  const syncNewRow = () => {
+    const isNew = sel.value === "__new__";
+    $("#aiNewFolderRow").classList.toggle("hidden", !isNew);
+    if (isNew) $("#aiNewFolderName").focus();
+  };
+  sel.onchange = syncNewRow;
+  $("#aiNewFolderRow").classList.toggle("hidden", sel.value !== "__new__");
+  $("#aiModal").classList.remove("hidden");
+  setTimeout(() => $("#aiInstruction").focus(), 0);
+}
+// Popup with the new test's name once the draft is ready; the name can be changed there.
+function showAiNamePopup(flow) {
+  const input = $("#aiNewName");
+  input.value = flow.name || "";
+  const folder = state.folders.find((f) => f.id === flow.folderId);
+  $("#aiNewWhere").textContent = `Folder: ${folder ? folder.name : "top level"} · not saved yet — review it, then Save.`;
+  const apply = () => {
+    const name = input.value.trim();
+    if (name && name !== flow.name) {
+      flow.name = name;
+      renderEditor();
+      renderFlowList();
+    }
+    $("#aiNameModal").classList.add("hidden");
+  };
+  $("#aiNameOk").onclick = apply;
+  input.onkeydown = (e) => { if (e.key === "Enter") apply(); };
+  $("#aiNameModal").classList.remove("hidden");
+  setTimeout(() => { input.focus(); input.select(); }, 0);
+}
+// Big "Claude is writing…" panel with a running clock and a progress bar
+// (scaled to the usual 1–3 minutes). Returns a stop function.
+function startAiProgress(status, label, btn, busyText) {
+  const t0 = Date.now();
+  const btnText = btn.textContent;
+  btn.textContent = busyText;
+  status.className = "ai-status busy";
+  status.textContent = "";
+  const head = el("div", "ai-busy-head");
+  head.appendChild(el("span", "ai-spinner"));
+  head.appendChild(el("span", "ai-busy-title", label));
+  const time = el("span", "ai-busy-time");
+  head.appendChild(time);
+  const bar = el("div", "ai-busy-bar");
+  const fill = el("span");
+  bar.appendChild(fill);
+  const hint = el("div", "ai-busy-hint");
+  status.append(head, bar, hint);
+  const tick = () => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    time.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+    fill.style.width = Math.min(95, (s / 180) * 100) + "%";
+    hint.textContent = s < 60 ? "This usually takes 1–3 minutes. You can keep the dialog open."
+      : s < 180 ? `Usually done within 3 minutes — about ${Math.ceil((180 - s) / 60)} min left.`
+      : "Taking longer than usual — still working…";
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
+  status.scrollIntoView({ block: "nearest" });
+  return () => { clearInterval(timer); btn.textContent = btnText; };
+}
+async function generateAiFlow() {
+  const instruction = $("#aiInstruction").value.trim();
+  const status = $("#aiStatus");
+  if (!instruction) { status.textContent = "Write what the test should do."; status.className = "ai-status err"; return; }
+  let folderId = $("#aiFolder").value;
+  if (folderId === "__choose__") { status.textContent = "Choose the folder to save the test in."; status.className = "ai-status err"; $("#aiFolder").focus(); return; }
+  // "+ New folder…": make it now (reusing a same-named folder in the same place),
+  // since the server checks the folder exists. Removed again if writing fails.
+  let createdFolderId = null;
+  if (folderId === "__new__") {
+    const name = $("#aiNewFolderName").value.trim();
+    if (!name) { status.textContent = "Type a name for the new folder."; status.className = "ai-status err"; $("#aiNewFolderName").focus(); return; }
+    const parentId = $("#aiNewFolderParent").value || null;
+    const existing = state.folders.find((f) => (f.parentId ?? null) === parentId && sameFlowName(f.name, name));
+    if (existing) folderId = existing.id;
+    else {
+      try {
+        const folder = await api("/api/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, parentId }) });
+        folderId = createdFolderId = folder.id;
+        await loadFlows();
+      } catch (e) { status.textContent = "Couldn't create the folder: " + e.message; status.className = "ai-status err"; return; }
+    }
+    if (parentId) state.expandedFolders.add(parentId);
+  }
+  const btn = $("#aiGenerate");
+  btn.disabled = true;
+  const stopProgress = startAiProgress(status, "Claude is writing the test…", btn, "Writing…");
+  $("#aiInstruction").disabled = true;
+  try {
+    const out = await api("/api/flows/generate", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction, folderId: folderId || null }),
+    });
+    const flow = normalizeScreens(out.flow);
+    state.home = false;
+    applyHome();
+    switchView("flows");
+    state.current = flow;
+    state.aiNote = { flow, summary: out.summary, assumptions: out.assumptions || [], instruction };
+    renderEditor();
+    renderFlowList();
+    $("#aiModal").classList.add("hidden");
+    $("#aiInstruction").value = "";
+    if (createdFolderId) {
+      // Next time the dialog opens, the new folder is the pick.
+      $("#aiNewFolderName").value = "";
+      const o = el("option", null, ""); o.value = createdFolderId; $("#aiFolder").appendChild(o); $("#aiFolder").value = createdFolderId;
+    }
+    if (flow.folderId) state.expandedFolders.add(flow.folderId);
+    showAiNamePopup(flow);
+  } catch (e) {
+    status.textContent = e.message;
+    status.className = "ai-status err";
+    if (createdFolderId) {
+      // Don't leave an empty folder behind for a test that was never written.
+      try { await api("/api/folders/" + createdFolderId, { method: "DELETE" }); await loadFlows(); } catch { /* best effort */ }
+    }
+  } finally {
+    stopProgress();
+    $("#aiInstruction").disabled = false;
+    btn.disabled = false;
+  }
+}
+// ---------- Edit an existing test with AI ----------
+function openAiEditModal() {
+  const f = state.current;
+  if (!f?.id) return;
+  $("#aiEditTitle").textContent = `Edit “${f.name}” with AI`;
+  $("#aiEditStatus").classList.add("hidden");
+  $("#aiEditGo").disabled = false;
+  $("#aiEditModal").classList.remove("hidden");
+  setTimeout(() => $("#aiEditInstruction").focus(), 0);
+}
+async function editFlowWithAi() {
+  const f = state.current;
+  const instruction = $("#aiEditInstruction").value.trim();
+  const status = $("#aiEditStatus");
+  if (!f?.id) return;
+  if (!instruction) { status.textContent = "Write what should change."; status.className = "ai-status err"; return; }
+  const btn = $("#aiEditGo");
+  btn.disabled = true;
+  const stopProgress = startAiProgress(status, "Claude is editing the test…", btn, "Editing…");
+  $("#aiEditInstruction").disabled = true;
+  try {
+    // Send what is in the editor, unsaved changes included.
+    const before = JSON.parse(JSON.stringify(f));
+    const out = await api("/api/flows/" + encodeURIComponent(f.id) + "/ai-edit", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction, flow: f }),
+    });
+    if (state.current?.id !== before.id) return; // moved to another flow meanwhile
+    const flow = normalizeScreens(out.flow);
+    state.current = flow;
+    state.aiNote = { flow, summary: out.summary, assumptions: out.assumptions || [], instruction, edit: true, before };
+    $("#aiEditModal").classList.add("hidden");
+    $("#aiEditInstruction").value = "";
+    renderEditor();
+    renderFlowList();
+    toast("AI changes are in the editor — review, then Save");
+  } catch (e) {
+    status.textContent = e.message;
+    status.className = "ai-status err";
+  } finally {
+    stopProgress();
+    $("#aiEditInstruction").disabled = false;
+    btn.disabled = false;
+  }
+}
+function aiNoteBox(note) {
+  const box = el("div", "ai-note");
+  const title = note.edit
+    ? (note.saved ? "Edited by AI" : "Edited by AI — not saved yet. Review the changes, then Save.")
+    : state.current?.id ? "Written by AI" : "Draft written by AI — not saved yet";
+  box.appendChild(el("div", "ai-note-title", title));
+  if (note.edit && !note.saved && note.before) {
+    const undo = el("button", "btn small", "Discard AI changes");
+    undo.type = "button";
+    undo.onclick = () => { state.current = note.before; state.aiNote = null; renderEditor(); renderFlowList(); toast("AI changes discarded"); };
+    box.appendChild(undo);
+  }
+  if (note.summary) { const d = el("div"); d.textContent = note.summary; box.appendChild(d); }
+  if (note.assumptions?.length) {
+    box.appendChild(el("div", "ai-note-title", "Check before running:"));
+    const ul = document.createElement("ul");
+    for (const a of note.assumptions) { const li = document.createElement("li"); li.textContent = a; ul.appendChild(li); }
+    box.appendChild(ul);
+  }
+  return box;
+}
+
 async function selectFlow(id) {
   state.home = false;
   applyHome();
   state.current = normalizeScreens(await api("/api/flows/" + id));
+  store.set(LAST_FLOW_KEY, id);
   renderEditor();
   renderFlowList();
 }
@@ -1220,26 +1768,258 @@ function normalizeScreens(f) {
   return f;
 }
 
-// The landing page: shown in the editor pane until a flow is picked. The cards
-// mirror the side-nav tabs so the first click is never a guess.
-const WELCOME_HTML = `
+// The landing page: shown in the editor pane until a flow is picked. A dashboard —
+// what ran last, what the selected terminal is doing, the way back into the flow
+// being edited, and the flows run most recently.
+const HOME_RUNS = 5; // rows in the Recent runs panel
+const LAST_FLOW_KEY = "ntr.lastFlow"; // the flow last opened or saved, for "Resume"
+function renderHome(wrap) {
+  wrap.innerHTML = `
   <div class="welcome">
-    <h1>Welcome to <span>NTR Automation</span></h1>
-    <p class="welcome-lede">
-      Build, run and review automated tests against your AppCard terminals.
-      Please choose one of the items on the left to start your work — or jump straight in:
-    </p>
-    <div class="welcome-cards">
-      <button class="welcome-card" data-goto="flows"><b>Flows</b><span>Author and organise test flows</span></button>
-      <button class="welcome-card" data-goto="screens"><b>Screens</b><span>Name the terminal screens flows match on</span></button>
-      <button class="welcome-card" data-goto="run"><b>Run</b><span>Run flows on a connected terminal</span></button>
-      <button class="welcome-card" data-goto="logs"><b>Logs</b><span>Watch the terminal&#39;s live log stream</span></button>
-      <button class="welcome-card" data-goto="history"><b>History</b><span>Past runs, screenshots and A/B reports</span></button>
-      <button class="welcome-card" data-goto="settings"><b>Settings</b><span>Server, devices and retention</span></button>
+    <header class="page-header flat">
+      <div>
+        <h1 class="page-title">Overview</h1>
+        <p class="page-desc">Build, run and review automated tests against your AppCard terminals.</p>
+      </div>
+      <div class="page-actions home-cta">
+        <button id="homeResume" class="home-resume hidden"></button>
+        <button id="homeAddDevice" class="btn" data-goto="devices">${icon("devices")}Add Device</button>
+        <button id="homeRunAll" class="btn" title="Select every test (building blocks left out) and open the Run view — the run starts when you press Run on device">${icon("run")}Run Tests</button>
+        <button id="homeNewFlow" class="btn primary">${icon("plus")}New Flow</button>
+      </div>
+    </header>
+    <div id="homeStats" class="stat-grid"></div>
+    <section class="home-panel home-trend">
+      <div class="home-panel-head"><span>Execution trend</span><span id="homeTrendNote" class="home-panel-note"></span></div>
+      <div id="homeTrend"></div>
+    </section>
+    <div class="home-grid">
+      <section class="home-panel">
+        <div class="home-panel-head"><span>Recent runs</span><button class="home-link" data-goto="history">All history ${icon("arrow-right")}</button></div>
+        <div id="homeRuns"></div>
+      </section>
+      <section class="home-panel">
+        <div class="home-panel-head"><span>Device</span><button class="home-link" data-goto="devices">Devices ${icon("arrow-right")}</button></div>
+        <div id="homeDevice"></div>
+      </section>
     </div>
+    <section class="home-panel">
+      <div class="home-panel-head"><span>Recently run flows</span><button class="home-link" data-goto="flows">All flows ${icon("arrow-right")}</button></div>
+      <div id="homeRecentFlows"></div>
+    </section>
   </div>`;
-function wireWelcome(wrap) {
   wrap.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = () => switchView(b.dataset.goto)));
+  $("#homeNewFlow").onclick = () => { switchView("flows"); newFlow(); };
+  $("#homeRunAll").onclick = selectAllForRun;
+  renderHomeResume();
+  renderHomeRuns();
+  renderHomeDevice();
+  renderHomeStats();
+  refreshDeviceHealth();
+}
+
+// Four numbers, each computed from data this page already holds (flows list, run
+// history, device poll) — nothing estimated. "—" when there is nothing to count.
+const TREND_RUNS = 30;
+function renderHomeStats() {
+  const box = $("#homeStats");
+  if (!box) return;
+  const runs = state.history || [];
+  const week = Date.now() - 7 * 864e5;
+  const recent = runs.filter((r) => new Date(r.startedAt).getTime() >= week).length;
+  let passed = 0, total = 0;
+  // Building blocks run on their own are not tests either: skip them (as marked now).
+  const isBlock = (id) => flowById(id)?.buildingBlock === true;
+  for (const r of runs) for (const it of r.items || []) {
+    if (isBlock(it.flowId)) continue;
+    if (it.status === "passed") { passed++; total++; }
+    else if (it.status === "failed" || it.status === "error") total++;
+  }
+  const rate = total ? Math.round((passed / total) * 100) : null;
+  const folders = state.folders.length;
+  // Building blocks are pieces other flows include, not tests — leave them out of the count.
+  const blocks = state.flows.filter((f) => f.buildingBlock === true).length;
+  const tests = state.flows.length - blocks;
+  const flowsSub = [folders ? `${folders} folder${folders === 1 ? "" : "s"}` : "No folders yet",
+    blocks ? `${blocks} building block${blocks === 1 ? "" : "s"} not counted` : ""].filter(Boolean).join(" · ");
+  const stats = [
+    ["flows", "Total flows", tests, flowsSub, "flows"],
+    ["history", "Recent executions", recent, `last 7 days · ${runs.length} kept in total`, "history"],
+    ["check", "Pass rate", rate == null ? "—" : rate + "%", total ? `${passed} of ${total} finished tests` : "No finished tests yet", "history", rate == null ? "" : rate >= 90 ? "ok" : rate >= 60 ? "warn" : "bad"],
+    ["devices", "Connected devices", state.devices.length, state.devices.length ? state.devices.map((d) => d.name || d.model || d.serial).join(", ") : "None attached", "devices"],
+  ];
+  // Called on every device poll: skip the rebuild (and keep keyboard focus) when nothing moved.
+  const sig = JSON.stringify([stats, runs.slice(0, TREND_RUNS).map((r) => r.id + r.status)]);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.replaceChildren(...stats.map(([ic, label, value, sub, goto, tone]) => {
+    const c = el("button", "stat-card" + (tone ? " tone-" + tone : ""));
+    c.innerHTML = `<span class="stat-head">${icon(ic)}<span>${escapeHtml(label)}</span></span>
+      <span class="stat-value">${escapeHtml(value)}</span><span class="stat-sub">${escapeHtml(sub)}</span>`;
+    c.title = `Open ${VIEW_TITLES[goto]}`;
+    c.onclick = () => switchView(goto);
+    return c;
+  }));
+  // Trend: one bar per run, oldest left, coloured and labelled by its result.
+  const tbox = $("#homeTrend");
+  if (!tbox) return;
+  const last = runs.slice(0, TREND_RUNS).reverse();
+  $("#homeTrendNote").textContent = last.length ? `last ${last.length} run${last.length === 1 ? "" : "s"} · oldest → newest` : "";
+  if (last.length < 2) {
+    tbox.replaceChildren(el("p", "hint", last.length ? "One run so far — the trend appears after the next one." : "No runs recorded yet. Start one from the Run view."));
+    return;
+  }
+  const bars = el("div", "trend-bars");
+  for (const r of last) {
+    const s = r.summary || {};
+    const t = s.total || (r.items || []).length || 1;
+    const p = s.passed ?? (r.items || []).filter((i) => i.status === "passed").length;
+    const b = el("button", "trend-bar " + r.status);
+    b.style.setProperty("--h", Math.max(12, Math.round((p / t) * 100)) + "%");
+    const when = new Date(r.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    b.title = `${runTitle(r)}\n${when} · ${r.status}${t > 1 ? ` · ${p}/${t} passed` : ""}`;
+    b.setAttribute("aria-label", b.title);
+    b.onclick = () => switchView("history");
+    bars.appendChild(b);
+  }
+  tbox.replaceChildren(bars);
+}
+
+// Every flow ticked and the Run view open. Deliberately one press short of running:
+// a full pass takes a long time and resets the terminal's session after every test.
+// Building blocks are left out: they are pieces of other tests, not tests.
+function selectAllForRun() {
+  const tests = state.flows.filter((f) => f.buildingBlock !== true);
+  if (!tests.length) return toast(state.flows.length ? "There are only building blocks — no tests to run" : "There are no flows yet", true);
+  state.runFlowSelection = new Set(tests.map((f) => f.id));
+  switchView("run");
+  const skipped = state.flows.length - tests.length;
+  toast(`All ${tests.length} tests selected${skipped ? ` (${skipped} building block${skipped === 1 ? "" : "s"} left out)` : ""} — press Run on device to start`);
+}
+
+function renderHomeResume() {
+  const btn = $("#homeResume");
+  if (!btn) return;
+  const flow = flowById(store.get(LAST_FLOW_KEY));
+  btn.classList.toggle("hidden", !flow);
+  if (!flow) return;
+  btn.innerHTML = `Resume <b>${escapeHtml(flow.name)}</b> ${icon("arrow-right")}`;
+  btn.title = "Open the flow you edited last";
+  btn.onclick = async () => { switchView("flows"); await selectFlow(flow.id); };
+}
+
+// A run in one line: the test's name, or the first of several and how many more.
+function runTitle(run) {
+  const names = [...new Set((run.items || []).map((i) => i.name))];
+  if (!names.length) return run.id;
+  return names.length === 1 ? names[0] : `${names[0]} +${names.length - 1} more`;
+}
+// Run the same flows again, once — whatever repeat count the original had.
+function rerun(run) {
+  const ids = [...new Set((run.items || []).map((i) => i.flowId))].filter((id) => flowById(id));
+  if (!ids.length) return toast("Those flows no longer exist", true);
+  state.runFlowSelection = new Set(ids);
+  $("#runRepeat").value = 1;
+  switchView("run"); // re-renders the flow list, so the new selection shows ticked
+  runSelected();
+}
+// Quick access: the flows most recently run (newest first), each with its last result.
+// Flows carry no modified date, so recency comes from the run history only.
+const HOME_RECENT_FLOWS = 8;
+function renderHomeRecentFlows() {
+  const box = $("#homeRecentFlows");
+  if (!box) return;
+  const seen = new Map();
+  for (const r of state.history || []) for (const it of r.items || []) {
+    if (!it.flowId || seen.has(it.flowId) || !flowById(it.flowId)) continue;
+    seen.set(it.flowId, { status: it.status, at: r.startedAt });
+    if (seen.size >= HOME_RECENT_FLOWS) break;
+  }
+  box.replaceChildren();
+  if (!seen.size) { box.appendChild(el("p", "hint", "Flows you run will be listed here for quick access.")); return; }
+  const list = el("div", "recent-flows");
+  for (const [id, last] of seen) {
+    const f = flowById(id);
+    const folder = state.folders.find((x) => x.id === f.folderId);
+    const b = el("button", "recent-flow");
+    b.innerHTML = `<span class="badge ${escapeHtml(last.status)}">${escapeHtml(last.status)}</span>
+      <span class="recent-flow-main"><b>${escapeHtml(f.name)}</b><span>${escapeHtml(folder ? folder.name : "Top level")} · ${escapeHtml(new Date(last.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))}</span></span>${icon("arrow-right")}`;
+    b.title = "Open this flow";
+    b.onclick = async () => { switchView("flows"); await selectFlow(id); };
+    list.appendChild(b);
+  }
+  box.appendChild(list);
+}
+function renderHomeRuns() {
+  renderHomeRecentFlows();
+  const box = $("#homeRuns");
+  if (!box) return;
+  const runs = (state.history || []).slice(0, HOME_RUNS);
+  box.replaceChildren();
+  if (!runs.length) { box.appendChild(el("p", "hint", "No runs recorded yet.")); return; }
+  for (const r of runs) {
+    const row = el("div", "home-run");
+    row.appendChild(el("span", "badge " + r.status, r.status));
+    const main = el("div", "home-run-main");
+    const title = el("div", "home-run-title", escapeHtml(runTitle(r)));
+    title.title = (r.items || []).map((i) => `${i.name} [${i.status}]`).join("\n");
+    const s = r.summary || {};
+    const parts = [new Date(r.startedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })];
+    if (s.durationMs != null) parts.push(fmtDuration(s.durationMs));
+    if (s.total > 1) parts.push(`${s.passed}/${s.total} passed`);
+    main.append(title, el("div", "home-run-meta", escapeHtml(parts.join(" · "))));
+    row.appendChild(main);
+    const again = el("button", "btn small", "Re-run");
+    again.title = "Run these flows again on the selected device";
+    again.disabled = state.runActive || r.status === "running";
+    again.onclick = () => rerun(r);
+    row.appendChild(again);
+    box.appendChild(row);
+  }
+}
+
+// The selected device at a glance. The list poll supplies the connection; charge and
+// the foreground window come from /api/device/health (see refreshDeviceHealth).
+function renderHomeDevice() {
+  const box = $("#homeDevice");
+  if (!box) return;
+  const d = state.devices.find((x) => x.serial === state.activeSerial);
+  box.replaceChildren();
+  if (!d) {
+    box.appendChild(el("p", "home-device-name", "No device connected"));
+    box.appendChild(el("p", "hint", "Plug a terminal in with USB, or pair one over Wi-Fi in Devices."));
+    return;
+  }
+  const h = state.health.serial === d.serial ? state.health.data : null;
+  const name = el("p", "home-device-name");
+  name.append(el("span", "ws-dot on"), document.createTextNode(d.name || d.model || d.serial));
+  box.appendChild(name);
+  const specs = el("dl", "run-empty-specs");
+  const row = (k, v) => specs.append(el("dt", null, k), el("dd", null, escapeHtml(v)));
+  row("ADB", `connected · ${isWirelessSerial(d.serial) ? "Wi-Fi" : "USB"}`);
+  row(isWirelessSerial(d.serial) ? "IP / port" : "Serial", d.serial);
+  row("Battery", !h ? "…" : h.failed ? "unavailable" : h.battery ? `${h.battery.level}%${h.battery.charging ? " · charging" : ""}` : "not reported");
+  const fg = h && h.foreground;
+  // The package is the app's own most of the time, so the activity's short name says more.
+  row("On screen", !h ? "…" : h.failed ? "unavailable" : fg ? (fg.activity ? `${fg.activity.split(".").pop()} · ${fg.package}` : fg.package) : "unknown");
+  row("Android", d.androidVersion || "?");
+  box.appendChild(specs);
+}
+// Polled only while the landing page is up, and never during a run: the engine's own
+// adb traffic comes first.
+const HEALTH_INTERVAL_MS = 15000;
+async function refreshDeviceHealth() {
+  const serial = state.activeSerial;
+  if (!state.home || !serial || state.runActive || state.health.busy) return;
+  state.health.busy = true;
+  try {
+    const data = await api("/api/device/health?serial=" + encodeURIComponent(serial));
+    state.health = { serial, data, busy: false };
+  } catch {
+    // A server started before the endpoint existed, or the device mid-reconnect.
+    state.health = { serial, data: { failed: true }, busy: false };
+  }
+  renderHomeDevice();
 }
 
 function renderEditor() {
@@ -1248,8 +2028,8 @@ function renderEditor() {
   if (!f) {
     // Welcome text belongs to the landing page only; inside Flows an empty editor
     // just prompts for a pick.
-    if (state.home) { wrap.innerHTML = WELCOME_HTML; wireWelcome(wrap); }
-    else wrap.innerHTML = `<div class="welcome"><p class="welcome-lede">Please choose a flow from the list on the left, or create a new one.</p></div>`;
+    if (state.home) renderHome(wrap);
+    else wrap.replaceChildren(emptyState("flows", "No flow selected", "Choose a flow from the list on the left, or create a new one."));
     return;
   }
   wrap.innerHTML = "";
@@ -1261,7 +2041,15 @@ function renderEditor() {
   jsonBtn.onclick = toggleJson;
   const saveBtn = el("button", "btn primary", "Save");
   saveBtn.onclick = saveCurrent;
-  actions.append(jsonBtn, saveBtn);
+  actions.append(jsonBtn);
+  if (f.id) {
+    const aiBtn = el("button", "btn small", icon("pencil") + "Edit with AI");
+    aiBtn.type = "button";
+    aiBtn.title = "Describe what to change and Claude edits this test";
+    aiBtn.onclick = openAiEditModal;
+    actions.append(aiBtn);
+  }
+  actions.append(saveBtn);
   if (f.id) {
     const dup = el("button", "btn small", "Clone");
     dup.type = "button";
@@ -1276,6 +2064,7 @@ function renderEditor() {
 
   const bannerHost = el("div", "validation-host");
   wrap.appendChild(bannerHost);
+  if (state.aiNote && state.aiNote.flow === f) wrap.appendChild(aiNoteBox(state.aiNote));
   checkFlow(f).then((r) => {
     if (!state.current || state.current !== f) return;
     bannerHost.replaceChildren();
@@ -1287,6 +2076,16 @@ function renderEditor() {
   const nameField = field("Name", inputFor("name", f.name));
   nameField.className = "field flow-name-field";
   wrap.appendChild(nameField);
+  wrap.appendChild(flowDescriptionField(f));
+  // A building block is a piece other flows include, not a test in its own right,
+  // so it never belongs to the regression suite: ticking it drops that box.
+  const flags = el("div", "flow-flags");
+  flags.append(
+    flowFlagField(f, "approved", "Test was approved"),
+    flowFlagField(f, "buildingBlock", "Building block", () => { if (f.buildingBlock) delete f.regression; renderEditor(); })
+  );
+  if (!f.buildingBlock) flags.appendChild(flowFlagField(f, "regression", "Part of the regression test"));
+  wrap.appendChild(flags);
   appendDiffNote(wrap, f);
   wrap.appendChild(flowVarsSection(f));
 
@@ -1298,44 +2097,126 @@ function renderEditor() {
   const shActions = el("div", "editor-actions");
   const inspBtn = el("button", "btn small", "Inspect screen");
   inspBtn.onclick = () => openInspector();
-  const addScreenBtn = el("button", "btn small primary", "+ Add screen");
-  addScreenBtn.onclick = addScreen;
+  const addScreenBtn = el("button", "btn small primary", icon("plus") + "Add screen");
+  addScreenBtn.onclick = () => addScreen();
   shActions.append(inspBtn, addScreenBtn);
   sh.appendChild(shActions);
   screens.appendChild(sh);
 
-  f.screens.forEach((sc, si) => screens.appendChild(screenGroup(sc, si)));
+  // An insertion line in every gap, so a screen can go exactly where it belongs.
+  f.screens.forEach((sc, si) => screens.append(screenInsert(si), screenGroup(sc, si)));
+  screens.appendChild(screenInsert(f.screens.length));
   wrap.appendChild(screens);
 }
 
 // One screen: an editable name header plus its steps and its own "add step".
+// Screens folded shut in the editor. View state only — never saved with the flow —
+// and held by the screen object itself, so it survives the re-render every edit causes.
+const collapsedScreens = new WeakSet();
+const stepCountLabel = (n) => (n ? `${n} step${n === 1 ? "" : "s"}` : "0 steps — empty");
+
 function screenGroup(screen, si) {
-  const box = el("div", "screen-group");
+  const collapsed = collapsedScreens.has(screen);
+  const box = el("div", "screen-group" + (collapsed ? " collapsed" : ""));
   const head = el("div", "screen-group-head");
+
+  const fold = el("button", "icon-btn screen-fold", icon("chevron"));
+  fold.title = collapsed ? "Show this screen's steps" : "Hide this screen's steps";
+  fold.setAttribute("aria-expanded", String(!collapsed));
+  fold.onclick = () => {
+    if (collapsed) collapsedScreens.delete(screen); else collapsedScreens.add(screen);
+    renderEditor();
+  };
+  head.appendChild(fold);
 
   const nameInp = el("input", "screen-group-name");
   nameInp.value = screen.name || "";
   nameInp.placeholder = "Screen name (e.g. Keypad)";
   nameInp.oninput = () => { screen.name = nameInp.value; };
   head.appendChild(nameInp);
+  head.appendChild(el("span", "step-count" + (screen.steps.length ? "" : " empty"), stepCountLabel(screen.steps.length)));
 
   const ctrls = el("div", "screen-group-ctrls");
-  const up = el("button", "icon-btn", "&#x2191;"); up.title = "Move screen up"; up.onclick = () => moveScreen(si, -1);
-  const down = el("button", "icon-btn", "&#x2193;"); down.title = "Move screen down"; down.onclick = () => moveScreen(si, 1);
+  const up = el("button", "icon-btn", icon("arrow-up")); up.title = "Move screen up"; up.setAttribute("aria-label", "Move screen up"); up.onclick = () => moveScreen(si, -1);
+  const down = el("button", "icon-btn", icon("arrow-down")); down.title = "Move screen down"; down.setAttribute("aria-label", "Move screen down"); down.onclick = () => moveScreen(si, 1);
   const insp = el("button", "btn small", "Inspect screen"); insp.title = "Capture steps into this screen"; insp.onclick = () => openInspector(si);
-  const addStep = el("button", "btn small", "+ Add step"); addStep.onclick = () => openStepModal(si, null);
-  const del = el("button", "icon-btn", "&times;"); del.title = "Delete screen"; del.onclick = () => deleteScreen(si);
+  const addStep = el("button", "btn small", icon("plus") + "Add step"); addStep.onclick = () => openStepModal(si, null);
+  const del = el("button", "icon-btn", icon("x")); del.title = "Delete screen"; del.onclick = () => deleteScreen(si);
   ctrls.append(up, down, insp, addStep, del);
   head.appendChild(ctrls);
+  // A step dragged onto the header lands at the end of the screen — the only way
+  // into one that is folded shut.
+  stepDropTarget(head, () => ({ si, at: screen.steps.length }), "drop-into");
   box.appendChild(head);
+  if (collapsed) return box;
   box.appendChild(screenOptions(screen));
 
   const steps = el("div", "steps");
-  screen.steps.forEach((s, i) => steps.appendChild(stepRow(s, si, i)));
-  if (!screen.steps.length) steps.appendChild(el("div", "log-line", "&nbsp;&nbsp;No steps yet — add one or inspect the screen."));
+  screen.steps.forEach((s, i) => steps.append(stepInsert(si, i), stepRow(s, si, i)));
+  if (screen.steps.length) steps.appendChild(stepInsert(si, screen.steps.length));
+  else {
+    const empty = el("div", "log-line steps-empty", "No steps yet — add one or inspect the screen.");
+    stepDropTarget(empty, () => ({ si, at: 0 }), "drop-into");
+    steps.appendChild(empty);
+  }
   box.appendChild(steps);
   return box;
 }
+
+// The gap between two screens: a line with a + that adds a screen right there.
+function screenInsert(at) {
+  const gap = el("div", "screen-insert");
+  const btn = el("button", "insert-btn", `${icon("plus")}Add screen here`);
+  btn.onclick = () => addScreen(at);
+  gap.appendChild(btn);
+  return gap;
+}
+// The seam between two steps: the same, for a step.
+function stepInsert(si, at) {
+  const seam = el("div", "step-insert");
+  const btn = el("button", "insert-btn", icon("plus"));
+  btn.title = "Add a step here";
+  btn.setAttribute("aria-label", "Add a step here");
+  btn.onclick = () => openStepModal(si, null, at);
+  seam.appendChild(btn);
+  return seam;
+}
+
+// ---------- Dragging steps ----------
+// A step is picked up by its grip and dropped on another step (above or below its
+// middle, shown by a line), on an empty screen, or on a screen's header.
+let stepDrag = null; // { si, i } of the step in the air
+function clearStepDropMarks() {
+  document.querySelectorAll(".drop-before, .drop-after, .drop-into").forEach((n) => n.classList.remove("drop-before", "drop-after", "drop-into"));
+}
+// `where(e)` says where a drop here would put the step; `mark` is the class that shows it.
+function stepDropTarget(node, where, mark) {
+  node.addEventListener("dragover", (e) => {
+    if (!stepDrag) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    clearStepDropMarks();
+    node.classList.add(typeof mark === "function" ? mark(e) : mark);
+  });
+  node.addEventListener("dragleave", (e) => { if (!node.contains(e.relatedTarget)) clearStepDropMarks(); });
+  node.addEventListener("drop", (e) => {
+    if (!stepDrag) return;
+    e.preventDefault();
+    const { si, at } = where(e);
+    moveStepTo(stepDrag.si, stepDrag.i, si, at);
+  });
+}
+function moveStepTo(fromSi, fromI, toSi, at) {
+  const screens = state.current.screens;
+  stepDrag = null;
+  // Taking the step out shifts everything after it in the same screen up by one.
+  if (fromSi === toSi && fromI < at) at--;
+  if (fromSi === toSi && fromI === at) return clearStepDropMarks();
+  const [moved] = screens[fromSi].steps.splice(fromI, 1);
+  screens[toSi].steps.splice(at, 0, moved);
+  renderEditor();
+}
+
 // The timing knobs matter on a handful of screens and confuse every other one,
 // so they fold away behind a line that says what they're currently set to.
 function screenOptions(screen) {
@@ -1391,7 +2272,7 @@ function screenWaitRow(screen) {
       extra.append(to, el("span", "wait-unit", "seconds"));
       const chosen = state.screens.find((s) => s.id === (screen.wait && screen.wait.screenId));
       if (chosen && !(chosen.match && chosen.match.length))
-        extra.appendChild(el("div", "wait-warn", `ⓘ "${chosen.name}" has no identifying elements — it'll wait for the screen to load/settle rather than check precisely. Add elements in the Screens tab for a precise check.`));
+        extra.appendChild(el("div", "wait-warn", `${icon("info")}"${escapeHtml(chosen.name)}" has no identifying elements — it'll wait for the screen to load/settle rather than check precisely. Add elements in the Screens tab for a precise check.`));
     } else if (sel.value === "fixed") {
       const secs = el("input", "wait-secs"); secs.type = "number"; secs.min = "0"; secs.step = "0.5";
       secs.value = (screen.wait && screen.wait.ms != null ? screen.wait.ms : 6000) / 1000;
@@ -1427,8 +2308,8 @@ function screenOptionalRow(screen) {
     const guard = screen.presentWhen && screen.presentWhen.value ? screen.presentWhen : first ? { by: first.by || (first.type === "tapId" ? "id" : "text"), value: first.value } : null;
     extra.appendChild(
       el("div", "wait-warn", guard
-        ? `ⓘ Checked by ${guard.by}="${guard.value}" — the screen's own first target. Absent ⇒ the screen's steps are skipped.`
-        : "ⓘ Nothing here identifies this screen, so its steps will run regardless. Add a step that targets an element (tap by text/resource-id).")
+        ? `${icon("info")}Checked by ${guard.by}="${guard.value}" — the screen's own first target. Absent ⇒ the screen's steps are skipped.`
+        : icon("info") + "Nothing here identifies this screen, so its steps will run regardless. Add a step that targets an element (tap by text/resource-id).")
     );
     extra.appendChild(el("span", "wait-lbl", "give up after"));
     const to = el("input", "wait-secs"); to.type = "number"; to.min = "0"; to.step = "0.5";
@@ -1446,10 +2327,12 @@ function screenOptionalRow(screen) {
   rebuild();
   return row;
 }
-function addScreen() {
+// Appends by default; the insertion lines between screens pass the gap's index.
+function addScreen(at) {
   const f = state.current;
   normalizeScreens(f);
-  f.screens.push({ name: `Screen ${f.screens.length + 1}`, steps: [] });
+  const screen = { name: `Screen ${f.screens.length + 1}`, steps: [] };
+  f.screens.splice(Number.isInteger(at) ? at : f.screens.length, 0, screen);
   renderEditor();
 }
 function deleteScreen(si) {
@@ -1474,6 +2357,37 @@ function field(label, input) {
   d.appendChild(input);
   return d;
 }
+// What the test covers and what it leaves out, in plain words. Saved as the
+// flow's `description`; shown as the hover text in the Flows list and Run picker.
+function flowDescriptionField(f) {
+  const ta = el("textarea", "flow-desc-input");
+  ta.value = f.description || "";
+  ta.rows = 2;
+  ta.placeholder = "What does this test check? e.g. Scope: enrolls a new phone number through the keypad. Covers: number entry, landline prompt, opt-in screen. Not covered: email step.";
+  const grow = () => { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + 2 + "px"; };
+  ta.oninput = () => {
+    const v = ta.value;
+    if (v.trim()) f.description = v; else delete f.description;
+    grow();
+  };
+  requestAnimationFrame(grow);
+  const d = field("Description — test scope & coverage", ta);
+  d.classList.add("flow-desc-field");
+  return d;
+}
+// A yes/no mark on the flow — `approved` (the test was reviewed) or `regression`
+// (it belongs to the regression suite). Unchecked by default; saved as
+// `<key>: true` only when ticked, so older flows stay unmarked.
+function flowFlagField(f, key, label, after) {
+  const lbl = el("label", "flow-approved");
+  const cb = el("input");
+  cb.type = "checkbox";
+  cb.checked = f[key] === true;
+  cb.onchange = () => { if (cb.checked) f[key] = true; else delete f[key]; if (after) after(); };
+  lbl.append(cb, el("span", null, label));
+  return lbl;
+}
+const flowTooltip = (flow) => (flow.description ? `${flow.name}\n\n${flow.description}` : flow.name);
 function inputFor(key, val, ph) {
   const i = el("input");
   i.value = val ?? ""; if (ph) i.placeholder = ph;
@@ -1483,20 +2397,81 @@ function inputFor(key, val, ph) {
   };
   return i;
 }
+// The one field worth editing in place: the step's target text. Types without one
+// (a tap at coordinates, a swipe, a key press) go to the full editor.
+const inlineField = (s) => (STEP_TYPES[s.type]?.fields || []).find((f) => f.k === "value" && f.t === "text");
+
 function stepRow(s, si, i) {
   const row = el("div", "step-row");
+  const grip = el("span", "step-grip", icon("grip"));
+  grip.title = "Drag to move this step";
+  grip.draggable = true;
+  grip.addEventListener("dragstart", (e) => {
+    stepDrag = { si, i };
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", stepSentence(s));
+    e.dataTransfer.setDragImage(row, 12, 12);
+    row.classList.add("dragging");
+  });
+  grip.addEventListener("dragend", () => { stepDrag = null; row.classList.remove("dragging"); clearStepDropMarks(); });
+  row.appendChild(grip);
   row.appendChild(el("span", "step-num", String(i + 1)));
-  row.appendChild(el("span", "step-desc", stepSentence(s)));
+
+  const desc = el("span", "step-desc", stepSentence(s));
+  desc.tabIndex = 0;
+  desc.setAttribute("role", "button");
+  desc.title = inlineField(s) ? "Click to edit" : "Click to edit this step";
+  const startEdit = () => (inlineField(s) ? editStepInline(row, desc, s, si, i) : openStepModal(si, i));
+  desc.onclick = startEdit;
+  desc.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startEdit(); } };
+  row.appendChild(desc);
   if (s.label) row.appendChild(el("span", "step-label", s.label));
-  if (s.expectScreen) row.appendChild(el("span", "step-expect", `⇒ ${screenName(s.expectScreen)}`));
+  if (s.expectScreen) row.appendChild(el("span", "step-expect", `${icon("arrow-right")}${escapeHtml(screenName(s.expectScreen))}`));
+
+  // Shown on hover or keyboard focus only — four buttons on every row is a wall of them.
   const c = el("div", "step-ctrls");
-  const up = el("button", "icon-btn", "&#x2191;"); up.onclick = () => moveStep(si, i, -1);
-  const down = el("button", "icon-btn", "&#x2193;"); down.onclick = () => moveStep(si, i, 1);
-  const edit = el("button", "icon-btn", "&#9998;"); edit.onclick = () => openStepModal(si, i);
-  const del = el("button", "icon-btn", "&times;"); del.onclick = () => { state.current.screens[si].steps.splice(i, 1); renderEditor(); };
-  c.append(up, down, edit, del);
+  const btn = (html, title, fn) => { const b = el("button", "icon-btn", html); b.title = title; b.setAttribute("aria-label", title); b.onclick = fn; return b; };
+  c.append(
+    btn(icon("arrow-up"), "Move up", () => moveStep(si, i, -1)),
+    btn(icon("arrow-down"), "Move down", () => moveStep(si, i, 1)),
+    btn(icon("pencil"), "Edit every field of this step", () => openStepModal(si, i)),
+    btn(icon("x"), "Delete step", () => { state.current.screens[si].steps.splice(i, 1); renderEditor(); }),
+  );
   row.appendChild(c);
+
+  const below = (e) => { const r = row.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+  stepDropTarget(row, (e) => ({ si, at: i + (below(e) ? 1 : 0) }), (e) => (below(e) ? "drop-after" : "drop-before"));
   return row;
+}
+// Swap the sentence for an input on the step's target text. Enter or clicking away
+// keeps the change, Escape drops it; everything else about the step is untouched.
+function editStepInline(row, desc, s, si, i) {
+  const f = inlineField(s);
+  const box = el("span", "step-inline");
+  box.appendChild(el("span", "step-inline-k", escapeHtml(STEP_TYPES[s.type].label)));
+  const inp = el("input");
+  inp.value = s.value ?? "";
+  inp.placeholder = f.ph || fieldLabel(s.type, "value");
+  inp.title = fieldHelp(s.type, "value") || "";
+  box.appendChild(inp);
+  row.classList.add("editing");
+  desc.replaceWith(box);
+  inp.focus();
+  inp.select();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    const v = inp.value.trim();
+    // A required target cannot be saved blank: that is a cancel, not an edit.
+    if (keep && (v || !f.req)) { if (v) s.value = v; else delete s.value; }
+    renderEditor();
+  };
+  inp.onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  };
+  inp.onblur = () => finish(true);
 }
 // Move a step within its screen; at a screen boundary, hop to the adjacent screen.
 function moveStep(si, i, dir) {
@@ -1517,13 +2492,21 @@ function moveStep(si, i, dir) {
 async function saveCurrent() {
   try {
     const f = state.current;
+    // Was the Regression box ticked since the last save? Compared with the saved copy.
+    const before = f.id ? state.flows.find((x) => x.id === f.id) : null;
+    const newlyRegression = f.regression === true && before?.regression !== true;
+    const approvalChanged = (f.approved === true) !== (before?.approved === true);
     const saved = f.id
       ? await api("/api/flows/" + f.id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) })
       : await api("/api/flows", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+    if (state.aiNote && state.aiNote.flow === f) { state.aiNote.flow = saved; state.aiNote.saved = true; } // keep "check these" visible after the first save
     state.current = saved;
+    store.set(LAST_FLOW_KEY, saved.id);
+    if (approvalChanged) await syncApprovalToRegression(saved);
+    const copyNote = newlyRegression ? await copyToRegressionFolder(saved) : "";
     await loadFlows();
     renderEditor();
-    toast("Saved");
+    toast("Saved" + copyNote);
   } catch (e) {
     toast(e.message, true);
     const host = $("#flowEditor")?.querySelector(".validation-host");
@@ -1532,6 +2515,43 @@ async function saveCurrent() {
       if (e.details?.length) host.appendChild(validationBanner(e.details, { tone: "err" }));
       else host.appendChild(validationBanner([e.message], { tone: "err" }));
     }
+  }
+}
+// Ticking "Part of the regression test" puts a copy of the flow in the Regression
+// folder (by id "regression", else a folder named Regression). The server skips the
+// copy when a flow of that name is already there. Returns a note for the Saved toast.
+const regressionFolder = () => state.folders.find((x) => x.id === "regression")
+  || state.folders.find((x) => (x.name || "").trim().toLowerCase() === "regression");
+const sameFlowName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// Approving (or un-approving) a flow carries over to its copies in the Regression
+// folder — the flows there with the same name — so they colour the same in the
+// Flows list and the Run picker.
+async function syncApprovalToRegression(flow) {
+  const folder = regressionFolder();
+  if (!folder || (flow.folderId ?? null) === folder.id) return;
+  const copies = state.flows.filter((x) => x.id !== flow.id && (x.folderId ?? null) === folder.id
+    && sameFlowName(x.name, flow.name) && (x.approved === true) !== (flow.approved === true));
+  for (const c of copies) {
+    const next = { ...c };
+    if (flow.approved === true) next.approved = true; else delete next.approved;
+    try {
+      await api("/api/flows/" + encodeURIComponent(c.id), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
+    } catch (e) { toast(`Couldn't update the Regression copy of "${c.name}": ${e.message}`, true); }
+  }
+}
+async function copyToRegressionFolder(flow) {
+  const folder = regressionFolder();
+  if (!folder) return " — no Regression folder to copy it into";
+  if ((flow.folderId ?? null) === folder.id) return "";
+  try {
+    const r = await api("/api/flows/" + encodeURIComponent(flow.id) + "/copy", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folderId: folder.id }),
+    });
+    state.expandedFolders.add(folder.id);
+    return r.skipped ? " — already in the Regression folder" : " and copied to the Regression folder";
+  } catch (e) {
+    return " — copy to Regression failed: " + e.message;
   }
 }
 async function deleteCurrent() {
@@ -1553,9 +2573,11 @@ function toggleJson() {
 }
 
 // ---------- Step modal ----------
-function openStepModal(screenIndex, index) {
+// `insertAt` places a new step at that position in the screen instead of at its end.
+function openStepModal(screenIndex, index, insertAt = null) {
   state.editingScreenIndex = screenIndex;
   state.editingStepIndex = index;
+  state.insertStepAt = insertAt;
   const modal = $("#stepModal");
   const typeSel = $("#stepType");
   typeSel.innerHTML = "";
@@ -1585,6 +2607,10 @@ const FIELD_LABELS = {
   whileId: "Only while this element is on screen", ms: "How long (ms)", timeout: "Give up after (ms)",
   appId: "App package", key: "Key to press", name: "Label", duration: "Duration (ms)",
   x: "X", y: "Y", x1: "From X", y1: "From Y", x2: "To X", y2: "To Y",
+  expectBranchId: "Must be on branch", expectNotBranchId: "Must NOT be on branch", mode: "How to read the device id",
+  saveAs: "Save as variable", branchId: "Target branch ID", laneType: "Lane type", laneId: "Lane",
+  ifOnBranch: "If already on that branch", onConflict: "If the serial is in use", extra: "Extra device",
+  jbrain: "JBrain device (no lane)", merchantId: "Merchant ID", serial: "Serial / IMEI",
 };
 // "value" means something different in every step type, so it gets its own words.
 const VALUE_LABELS = {
@@ -1614,6 +2640,19 @@ const FIELD_HELP = {
   x2: "Where the finger ends — distance from the left edge, in pixels.",
   y2: "Where the finger ends — distance from the top, in pixels.",
   value: "What this step looks for on screen.",
+  expectBranchId: "Fail the test unless the terminal's device record is on this branch. Blank = only report and save it.",
+  expectNotBranchId: "Fail the test if the terminal is on this branch.",
+  mode: "current: the device id the app already announced (restarts the app if it hasn't). relaunch: restart the app and read it. wait: don't touch the app, wait for its next start — use after entering a provisioning code.",
+  saveAs: "Variable name the result is saved under. Check: device → {{deviceBranchId}}, {{deviceSerial}}… Provision: the code, {{provisionCode}}.",
+  branchId: "The branch to provision the terminal to. Its merchant is looked up.",
+  laneType: "lane_number: the physical lane (1, 2, 3…). appcard_lane_id: AppCard's unique lane id.",
+  laneId: "The lane number or AppCard lane id, per the lane type.",
+  ifOnBranch: "What to do when the check before provisioning finds the terminal already on the target branch: provision again, skip (screens with runIf: provisionCode are then skipped), or fail.",
+  onConflict: "The serial is normally still attached to the terminal's current device record. force detaches it (only ever from this terminal's own record); fail stops the test.",
+  extra: "Add the terminal next to the lane's active device instead of replacing it.",
+  jbrain: "Provision as a JBrain device — no lane.",
+  merchantId: "Optional; checked against the branch's real merchant.",
+  serial: "Blank = the serial on the terminal's current device record.",
 };
 // "value" does a different job in every step type, so it gets its own tooltip too.
 const VALUE_HELP = {
@@ -1685,7 +2724,7 @@ function saveStep() {
     if (prev && prev.label && step.label == null) step.label = prev.label;
     steps[state.editingStepIndex] = step;
   } else {
-    steps.push(step);
+    steps.splice(state.insertStepAt ?? steps.length, 0, step);
   }
   $("#stepModal").classList.add("hidden");
   renderEditor();
@@ -1840,7 +2879,7 @@ function renderInspectList() {
     assertRow.appendChild(screenSelect(step.expectScreen, (v) => { step.expectScreen = v || undefined; }));
     main.appendChild(assertRow);
     row.appendChild(main);
-    const del = el("button", "icon-btn", "&times;");
+    const del = el("button", "icon-btn", icon("x"));
     del.onclick = () => {
       removeStepRef(step);
       state.inspectAdded.splice(i, 1);
@@ -1896,7 +2935,7 @@ function flowVarsSection(f) {
   const head = el("div", "steps-head");
   head.appendChild(el("span", null, "Dynamic values (unique per run)"));
   const acts = el("div", "editor-actions");
-  const addBtn = el("button", "btn small", "+ Variable");
+  const addBtn = el("button", "btn small", icon("plus") + "Variable");
   addBtn.onclick = () => { (f.variables ||= []).push({ name: "phone", pool: "" }); renderEditor(); };
   const mgBtn = el("button", "btn small", "Manage pools…");
   mgBtn.onclick = openPoolsModal;
@@ -1905,16 +2944,25 @@ function flowVarsSection(f) {
   box.appendChild(head);
   const vars = f.variables || [];
   if (!vars.length) box.appendChild(el("div", "hint", "None. Add a variable to inject a unique value — reference it in a step as {{name}} (e.g. an Enter number step with value {{phone}})."));
+  // A grid of name | pool pairs, as many across as the editor is wide — a flow with
+  // six variables used to push its first screen off the page.
+  const grid = el("div", "var-grid");
   vars.forEach((v, i) => {
     const row = el("div", "var-row");
     const nameInp = el("input", "var-name"); nameInp.value = v.name || ""; nameInp.placeholder = "name (e.g. phone)";
+    nameInp.title = "Use it in a step as {{" + (v.name || "name") + "}}";
+    nameInp.setAttribute("aria-label", "Variable name");
     nameInp.oninput = () => { v.name = nameInp.value; };
     row.appendChild(nameInp);
-    row.appendChild(poolSelect(v.pool, (val) => { v.pool = val; }));
-    const del = el("button", "icon-btn", "&times;"); del.onclick = () => { vars.splice(i, 1); renderEditor(); };
+    const pool = poolSelect(v.pool, (val) => { v.pool = val; });
+    pool.setAttribute("aria-label", "Number pool");
+    row.appendChild(pool);
+    const del = el("button", "icon-btn", icon("x")); del.title = "Remove this variable"; del.setAttribute("aria-label", "Remove this variable");
+    del.onclick = () => { vars.splice(i, 1); renderEditor(); };
     row.appendChild(del);
-    box.appendChild(row);
+    grid.appendChild(row);
   });
+  if (vars.length) box.appendChild(grid);
   return box;
 }
 function openPoolsModal() {
@@ -1939,9 +2987,9 @@ function renderPoolsList() {
     const nextVal = String(p.next).padStart(padTo, "0");
     info.appendChild(el("div", "pool-sum", `${p.start}–${p.end} · next: ${nextVal}`));
     row.appendChild(info);
-    const edit = el("button", "icon-btn", "&#9998;"); edit.title = "Edit"; edit.onclick = () => editPool(p);
-    const reset = el("button", "icon-btn", "&#8635;"); reset.title = "Reset cursor to start"; reset.onclick = () => resetPoolCursor(p);
-    const del = el("button", "icon-btn", "&times;"); del.title = "Delete"; del.onclick = () => deletePool(p);
+    const edit = el("button", "icon-btn", icon("pencil")); edit.title = "Edit"; edit.setAttribute("aria-label", "Edit"); edit.onclick = () => editPool(p);
+    const reset = el("button", "icon-btn", icon("restart")); reset.title = "Reset cursor to start"; reset.setAttribute("aria-label", "Reset cursor to start"); reset.onclick = () => resetPoolCursor(p);
+    const del = el("button", "icon-btn", icon("x")); del.title = "Delete"; del.onclick = () => deletePool(p);
     row.append(edit, reset, del);
     box.appendChild(row);
   }
@@ -2044,10 +3092,10 @@ function renderSectionsList() {
     li.appendChild(el("span", "section-name", label));
     li.appendChild(el("span", "section-count", String(count)));
     if (sectionName != null) {
-      const edit = el("button", "icon-btn", "&#9998;");
+      const edit = el("button", "icon-btn", icon("pencil"));
       edit.title = "Rename section";
       edit.onclick = (e) => { e.stopPropagation(); renameSectionPrompt(sectionName); };
-      const del = el("button", "icon-btn", "&times;");
+      const del = el("button", "icon-btn", icon("x"));
       del.title = "Delete section";
       del.onclick = (e) => { e.stopPropagation(); deleteSectionConfirm(sectionName); };
       li.append(edit, del);
@@ -2129,15 +3177,20 @@ function renderScreensGallery() {
   let screens = state.screens;
   if (state.sectionFilter === "__ungrouped__") screens = screens.filter((s) => !(s.section || "").trim());
   else if (state.sectionFilter) screens = screens.filter((s) => (s.section || "").trim() === state.sectionFilter);
-  if (q) screens = screens.filter((s) => (s.name || "").toLowerCase().includes(q) || (s.section || "").toLowerCase().includes(q));
-  if (!screens.length) { box.appendChild(el("div", "inspect-empty", "No screens here — click + New screen.")); return; }
+  // Name, section, or any resource-id / text the screen matches on.
+  if (q) screens = screens.filter((s) => (s.name || "").toLowerCase().includes(q) || (s.section || "").toLowerCase().includes(q) ||
+    (s.match || []).some((m) => String(m.value || "").toLowerCase().includes(q)));
+  if (!screens.length) {
+    box.appendChild(q ? emptyState("search", "No matching screens", `Nothing matches “${q}”.`) : emptyState("screens", "No screens here", "Click New screen to name one the flows can match on."));
+    return;
+  }
 
   // Group by section; "Ungrouped" always sorts last.
   const groups = {};
   for (const s of screens) { const sec = (s.section || "").trim() || "Ungrouped"; (groups[sec] ||= []).push(s); }
   const names = Object.keys(groups).sort(compareSections);
   for (const sec of names) {
-    box.appendChild(el("div", "screens-section-head", `${sec} · ${groups[sec].length}`));
+    box.appendChild(el("div", "screens-section-head", `${escapeHtml(sec)} <span class="folder-count">${groups[sec].length}</span>`));
     const grid = el("div", "screens-grid");
     for (const s of groups[sec]) grid.appendChild(screenCard(s));
     box.appendChild(grid);
@@ -2157,8 +3210,9 @@ function screenCard(s) {
     img.alt = s.name;
     img.onerror = () => { thumb.innerHTML = ""; thumb.appendChild(el("div", "screen-thumb-empty", "no picture")); };
     thumb.appendChild(img);
-    const zoom = el("button", "thumb-zoom", "🔍");
+    const zoom = el("button", "thumb-zoom", icon("zoom"));
     zoom.title = "View larger";
+    zoom.setAttribute("aria-label", "View larger");
     zoom.onclick = (e) => { e.stopPropagation(); openLightbox(src); };
     thumb.appendChild(zoom);
     if (langs.length) thumb.appendChild(el("div", "thumb-langs", langs.map((l) => l.toUpperCase()).join(" ")));
@@ -2214,7 +3268,7 @@ function renderScreenEditor(screen) {
   const secSel = el("select");
   const ph = el("option", null, "— choose a section —"); ph.value = ""; secSel.appendChild(ph);
   for (const sec of screenSections()) { const o = el("option", null, sec); o.value = sec; secSel.appendChild(o); }
-  const createOpt = el("option", null, "➕ Create new section…"); createOpt.value = "__new__"; secSel.appendChild(createOpt);
+  const createOpt = el("option", null, "+ Create new section…"); createOpt.value = "__new__"; secSel.appendChild(createOpt);
   secSel.value = screen.section || "";
   secSel.onchange = async () => {
     if (secSel.value !== "__new__") { screen.section = secSel.value; return; }
@@ -2243,7 +3297,7 @@ function renderScreenEditor(screen) {
       for (const b of ["id", "text", "desc"]) { const o = el("option", null, b); o.value = b; bySel.appendChild(o); }
       bySel.value = m.by; bySel.onchange = () => { m.by = bySel.value; };
       const val = el("input"); val.value = m.value; val.placeholder = "value"; val.oninput = () => { m.value = val.value; };
-      const del = el("button", "icon-btn", "&times;"); del.onclick = () => { screen.match.splice(i, 1); renderMatch(); };
+      const del = el("button", "icon-btn", icon("x")); del.onclick = () => { screen.match.splice(i, 1); renderMatch(); };
       row.append(bySel, val, del);
       matchBox.appendChild(row);
     });
@@ -2252,7 +3306,7 @@ function renderScreenEditor(screen) {
   renderMatch();
 
   const actions = el("div", "editor-actions");
-  const addBtn = el("button", "btn small", "+ Add element");
+  const addBtn = el("button", "btn small", icon("plus") + "Add element");
   addBtn.onclick = () => { screen.match.push({ by: "id", value: "" }); renderMatch(); };
   const capBtn = el("button", "btn small", "Capture from device");
   capBtn.onclick = () => captureScreenElements(screen, renderMatch);
@@ -2303,11 +3357,11 @@ function renderScreenEditor(screen) {
     }
     imgSection.appendChild(wrap);
     const acts = el("div", "editor-actions");
-    const shotBtn = el("button", "btn small", `📷 Capture ${lang.toUpperCase()}`);
+    const shotBtn = el("button", "btn small", `${icon("camera")}Capture ${lang.toUpperCase()}`);
     shotBtn.onclick = () => captureScreenshot(screen, lang);
     acts.appendChild(shotBtn);
     if (src) {
-      const zoomBtn = el("button", "btn small", "🔍 View larger");
+      const zoomBtn = el("button", "btn small", icon("zoom") + "View larger");
       zoomBtn.onclick = () => openLightbox(src);
       acts.appendChild(zoomBtn);
     }
@@ -2412,14 +3466,30 @@ function subtreeFlowIds(folderId) {
   for (const sub of childFolders(folderId)) ids = ids.concat(subtreeFlowIds(sub.id));
   return ids;
 }
+// The flow's most recent result, or null when it has never run.
+const lastResult = (flowId) => ((state.timings[flowId] || {}).recent || [])[0]?.status || null;
+const runPillMatches = (flow) =>
+  state.runPill === "selected" ? state.runFlowSelection.has(flow.id)
+    : state.runPill === "failed" ? ["failed", "error"].includes(lastResult(flow.id))
+    : true;
+
 function renderRunFlowList() {
   const ul = $("#runFlowItems");
   ul.innerHTML = "";
+  syncRunControls();
   const q = (state.runFilter || "").trim().toLowerCase();
-  if (q) {
+  if (q || state.runPill !== "all") {
     // Flat list of matching flows (selections persist even when filtered out).
-    const matches = state.flows.filter((f) => flowMatches(f, q)).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-    if (!matches.length) { ul.appendChild(el("li", "folder-empty", `No flows match “${state.runFilter.trim()}”.`)); return; }
+    const matches = state.flows
+      .filter((f) => flowMatches(f, q) && runPillMatches(f))
+      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    if (!matches.length) {
+      const why = q ? `No flows match “${escapeHtml(state.runFilter.trim())}”.`
+        : state.runPill === "selected" ? "Nothing selected yet."
+        : "No flow failed on its most recent run.";
+      ul.appendChild(el("li", "folder-empty", why));
+      return;
+    }
     for (const flow of matches) ul.appendChild(runFlowItem(flow, 0));
     return;
   }
@@ -2435,52 +3505,155 @@ function renderRunFlowList() {
 }
 function runFolderHeader(folder, depth) {
   const li = el("li", "run-folder");
-  li.style.paddingLeft = 10 + depth * 14 + "px";
+  li.style.paddingLeft = 8 + depth * 16 + "px";
   const ids = subtreeFlowIds(folder.id);
   const selected = ids.filter((id) => state.runFlowSelection.has(id)).length;
   const cb = el("input"); cb.type = "checkbox";
   cb.checked = ids.length > 0 && selected === ids.length;
   cb.indeterminate = selected > 0 && selected < ids.length;
   cb.disabled = ids.length === 0;
+  cb.setAttribute("aria-label", `Select every flow in ${folder.name}`);
   cb.onchange = () => {
     if (cb.checked) ids.forEach((id) => state.runFlowSelection.add(id));
     else ids.forEach((id) => state.runFlowSelection.delete(id));
     renderRunFlowList();
   };
   const expanded = state.expandedFolders.has(folder.id);
-  const caret = el("span", "caret", expanded ? "▾" : "▸");
-  const label = el("label", null, `📁 ${folder.name} <span style="color:var(--muted)">(${ids.length})</span>`);
+  if (selected) li.classList.add("selected");
+  const caret = el("span", "caret" + (expanded ? " open" : ""), icon("chevron"));
+  const label = el("label", null, icon("folder") + `<span class="run-folder-name${folderApprovalClass(ids)}">${escapeHtml(folder.name)}</span>`);
+  const count = el("span", "folder-count", selected ? `${selected}/${ids.length}` : String(ids.length));
+  count.title = `${ids.length} flow${ids.length === 1 ? "" : "s"}` + (selected ? `, ${selected} selected` : "");
   const toggle = (e) => { e.preventDefault(); toggleFolder(folder.id); };
   caret.onclick = toggle;
   label.onclick = toggle;
-  li.append(cb, caret, label);
+  li.append(caret, cb, label, count);
+  const time = folderTimePill(ids);
+  if (time) li.appendChild(time);
   return li;
 }
 function runFlowItem(flow, depth) {
   const li = el("li", "run-flow-item");
-  li.style.paddingLeft = 10 + depth * 14 + "px";
-  li.title = flow.name;
+  // Lines up under the folder's checkbox: the caret column is empty for a flow.
+  li.style.paddingLeft = 8 + depth * 16 + 22 + "px";
+  li.title = flowTooltip(flow);
+  // Same sign-off colours as the Flows list: green approved, orange not yet.
+  li.classList.add(flowColorClass(flow));
   const cb = el("input"); cb.type = "checkbox"; cb.checked = state.runFlowSelection.has(flow.id);
+  cb.id = "runPick-" + flow.id;
+  if (cb.checked) li.classList.add("selected");
   cb.onchange = () => {
     cb.checked ? state.runFlowSelection.add(flow.id) : state.runFlowSelection.delete(flow.id);
     renderRunFlowList();
   };
-  const label = el("label", null, `${flow.name} <span style="color:var(--muted)">(${flow.steps?.length || 0})</span>`);
-  li.append(cb, label);
+  const label = el("label", null, escapeHtml(flow.name));
+  label.htmlFor = cb.id;
+  // A flow built from screens keeps its steps inside them, with no flat list.
+  const stepCount = flow.steps?.length || (flow.screens || []).reduce((n, sc) => n + (sc.steps?.length || 0), 0);
+  const steps = el("span", "folder-count", String(stepCount));
+  steps.title = `${stepCount} step${stepCount === 1 ? "" : "s"}`;
+  li.append(cb, label, steps);
   const meta = el("div", "run-flow-time", timingLabel(flow.id));
   const dots = recentResults(flow.id);
   if (dots) meta.appendChild(dots);
   li.appendChild(meta);
   return li;
 }
+// Everything in the picker's chrome that follows the selection or the run state.
+function syncRunControls() {
+  const n = state.flows.filter((f) => state.runFlowSelection.has(f.id)).length;
+  const count = $("#runSelCount");
+  if (count) {
+    const text = `${n} selected`;
+    if (count.textContent !== text && n > 0) {
+      count.classList.remove("bump");
+      void count.offsetWidth; // restart the animation on every change
+      count.classList.add("bump");
+    }
+    count.textContent = text;
+    count.classList.toggle("some", n > 0);
+  }
+  // Expected length of the selected run: per-test average and the total, times
+  // the repeat count.
+  const selTime = $("#runSelTime");
+  if (selTime) {
+    const repeat = Math.min(Math.max(parseInt($("#runRepeat")?.value, 10) || 1, 1), 1000);
+    const a = avgTotals(state.flows.filter((f) => state.runFlowSelection.has(f.id)).map((f) => f.id));
+    selTime.textContent = n ? avgTotalsLabel(a, repeat) + (repeat > 1 && a.timed ? ` (×${repeat})` : "") : "";
+    selTime.classList.toggle("hidden", !n);
+  }
+  const run = $("#runBtn");
+  if (run) {
+    const label = run.querySelector(".run-go-label");
+    if (label) label.textContent = n > 0 ? `Run ${n} ${n === 1 ? "flow" : "flows"} on device` : "Run on device";
+    run.disabled = state.runActive || n === 0;
+    run.title = state.runActive ? "A run is in progress" : n === 0 ? "Select at least one flow" : "Run the selected flows (Ctrl/Cmd + Enter)";
+  }
+  const stop = $("#stopBtn");
+  if (stop && !state.runActive) stop.disabled = true;
+  $("#runSearchClear")?.classList.toggle("hidden", !state.runFilter);
+  document.querySelectorAll("#runFilterPills .pill").forEach((b) => b.classList.toggle("on", b.dataset.filter === state.runPill));
+}
+// Ask which NTR build is on the terminal before a run starts, so History can say
+// which version each result came from. Prefilled with the last version typed, so
+// a repeat run on the same build is just Enter; the dropdown offers every version
+// already in history. Resolves to the version, or null when cancelled.
+const NTR_VERSION_KEY = "ntrLastVersion";
+function askNtrVersion() {
+  const modal = $("#ntrVersionModal");
+  const input = $("#ntrVersionInput");
+  let last = "";
+  try { last = localStorage.getItem(NTR_VERSION_KEY) || ""; } catch { /* private mode */ }
+  const known = [...new Set((state.history || []).map((r) => r.ntrVersion).filter(Boolean))];
+  if (!last && known.length) last = known[0]; // history is newest first
+  const list = $("#ntrVersionList");
+  list.innerHTML = "";
+  for (const v of known) { const o = document.createElement("option"); o.value = v; list.appendChild(o); }
+  input.value = last;
+  return new Promise((resolve) => {
+    const finish = (v) => {
+      modal.classList.add("hidden");
+      modal.removeEventListener("click", onClose);
+      resolve(v);
+    };
+    // Any [data-close] (×, Cancel) cancels; the global handler hides the modal.
+    const onClose = (e) => { if (e.target.closest("[data-close]")) finish(null); };
+    modal.addEventListener("click", onClose);
+    const ok = () => {
+      const v = input.value.trim();
+      if (!v) { input.focus(); return toast("Enter the NTR version", true); }
+      try { localStorage.setItem(NTR_VERSION_KEY, v); } catch { /* private mode */ }
+      finish(v);
+    };
+    $("#ntrVersionOk").onclick = ok;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") { e.preventDefault(); ok(); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(null); }
+    };
+    modal.classList.remove("hidden");
+    setTimeout(() => { input.focus(); input.select(); }, 0);
+  });
+}
+// A run drives the NTR terminal when any selected flow (or any screen in it, or a
+// flow it includes) targets it — web-only runs don't need a version.
+const flowNeedsNtr = (f) =>
+  (f.target || "ntr") === "ntr" ||
+  (f.screens || []).some((sc) => sc && (sc.includeFlow || (sc.target || "ntr") === "ntr"));
+
 async function runSelected() {
   if (!state.activeSerial) return toast("No device selected", true);
   const flowIds = state.flows.filter((f) => state.runFlowSelection.has(f.id)).map((f) => f.id);
   if (!flowIds.length) return toast("Select at least one flow", true);
   const repeat = Math.min(Math.max(parseInt($("#runRepeat").value, 10) || 1, 1), 1000);
+  let ntrVersion = null;
+  if (state.flows.some((f) => flowIds.includes(f.id) && flowNeedsNtr(f))) {
+    ntrVersion = await askNtrVersion();
+    if (!ntrVersion) return; // cancelled
+  }
   try {
     const out = $("#runOutput");
     out.innerHTML = "";
+    showRunPane("output");
     updateJumpLatestBtn();
     // Build item cards matching the server's expansion order: selection repeated
     // N times, grouped by iteration. Indices must line up so run events target
@@ -2501,19 +3674,22 @@ async function runSelected() {
     // A repeated batch gets a live status banner (run number + timings) pinned at
     // the top of the output.
     if (repeat > 1) startRepeatStatus(repeat, flows.length);
-    const { runId } = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serial: state.activeSerial, flowIds, repeat }) });
+    const { runId } = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serial: state.activeSerial, flowIds, repeat, ntrVersion }) });
     state.currentRunId = runId;
     setRunActive(true);
   } catch (e) { toast(e.message, true); }
 }
 function setRunActive(active) {
-  // Both Run buttons (the pinned one and the one under the list) are the same action.
-  for (const b of document.querySelectorAll(".run-go")) b.disabled = active;
-  // Stays visible either way — greyed out (rather than hidden) when there's
+  state.runActive = active;
+  // Stop stays visible either way — greyed out (rather than hidden) when there's
   // nothing to stop, so the control doesn't jump around in the layout.
   $("#stopBtn").disabled = !active;
-  if (active) startLiveMirror();
+  syncRunControls();
+  syncNavIndicators();
+  renderHomeRuns(); // Re-run is off while a run is in flight
+  if (active) { startLiveMirror(); startWebMonitor(); }
   else {
+    stopWebMonitor();
     stopRepeatStatus();
     // The mirror keeps polling (it follows the device, not the run), but the mini
     // half only ever updates when the engine reads a tree — so it is now older.
@@ -2544,7 +3720,7 @@ function syncLiveMirror() {
 function startLiveMirror() {
   const box = $("#liveMirror");
   if (!box || !state.activeSerial || mirror.on) return;
-  box.classList.remove("hidden", "stale");
+  box.classList.remove("stale");
   mirror.misses = 0;
   mirror.miniAt = 0;
   mirror.lastMini = null;
@@ -2559,7 +3735,7 @@ function startLiveMirror() {
 }
 
 const setLiveMiniHead = (text) => {
-  const head = $("#liveMini .live-mini-head");
+  const head = $("#liveMiniHead");
   if (head) head.textContent = text;
 };
 
@@ -2575,11 +3751,22 @@ function drawLiveMini(mini, note) {
     return;
   }
   mirror.lastMini = mini;
+  if (mini && mini.layoutOnly) setLiveMiniHead("Mini LCD · " + MINI_LAYOUT_ONLY);
   const canvas = miniCanvas(mini, note);
   canvas.id = "liveMiniCanvas";
   const old = $("#liveMiniCanvas");
   if (old) old.replaceWith(canvas);
   else box.appendChild(canvas);
+  drawPipMini();
+}
+// The floating live view shows the same mini frame, on a canvas of its own (one
+// element cannot sit in two places).
+function drawPipMini() {
+  const box = $("#pipMini");
+  if (!box) return;
+  if (!state.activeSerial) { box.innerHTML = ""; return; }
+  const canvas = miniCanvas(mirror.lastMini, mirror.lastMini ? "" : "waiting for the first UI read");
+  box.replaceChildren(canvas);
 }
 function stopLiveMirror() {
   mirror.on = false;
@@ -2601,6 +3788,7 @@ function pollLiveMirror() {
     if (!mirror.on) return;
     const shown = $("#liveMirrorImg");
     if (shown) shown.src = img.src;
+    if (pipOn()) { $("#pipImg").src = img.src; $("#pip").classList.remove("no-frame"); }
     mirror.misses = 0;
     $("#liveMirror")?.classList.remove("no-frame");
     again();
@@ -2610,23 +3798,70 @@ function pollLiveMirror() {
     // nothing to mirror, so drop the last frame and say so.
     if (++mirror.misses >= 3) {
       setLiveEmpty(state.activeSerial ? "No screen from the device" : "No device connected");
+      $("#pip").classList.add("no-frame");
     }
     again();
   };
   img.src = `/api/screen?serial=${encodeURIComponent(state.activeSerial)}&t=${++mirror.seq}`;
 }
+// ---------- Live web monitor ----------
+// While a run is going, poll the browser it drives (Teleport / Guacamole / POS) and
+// show it beside the two LCDs. The pane appears with the first frame — a run with
+// no web part never shows it — and stays on the last frame when the run ends.
+const WEB_MON_INTERVAL_MS = 1000;
+const webMon = { on: false, timer: null, seq: 0, runId: null };
+function startWebMonitor() {
+  if (webMon.on) return;
+  webMon.on = true;
+  webMon.runId = null;
+  $("#liveWebMon")?.classList.add("hidden");
+  $(".live-web")?.classList.add("no-frame");
+  pollWebMonitor();
+}
+function stopWebMonitor() {
+  webMon.on = false;
+  clearTimeout(webMon.timer);
+  const head = $("#liveWebHead");
+  if (head && !$("#liveWebMon")?.classList.contains("hidden")) head.textContent = "Web · last frame of the run";
+}
+async function pollWebMonitor() {
+  if (!webMon.on) return;
+  const again = () => { if (webMon.on) webMon.timer = setTimeout(pollWebMonitor, WEB_MON_INTERVAL_MS); };
+  const runId = state.currentRunId;
+  if (!runId) return again();
+  try {
+    const tok = apiToken();
+    const r = await fetch(`/api/run/${encodeURIComponent(runId)}/web-screen?t=${++webMon.seq}`, { cache: "no-store", headers: tok ? { "X-NTR-Token": tok } : {} });
+    if (!webMon.on || runId !== state.currentRunId) return again();
+    if (r.status === 200) {
+      const url = URL.createObjectURL(await r.blob());
+      const img = $("#liveWebImg");
+      if (img) {
+        const prev = img.src;
+        img.src = url;
+        if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      }
+      $("#liveWebMon")?.classList.remove("hidden");
+      $(".live-web")?.classList.remove("no-frame");
+      const head = $("#liveWebHead");
+      if (head) head.textContent = "Web · Teleport (live)";
+    }
+  } catch { /* the next tick retries */ }
+  again();
+}
+
 // Refresh the mini panel from a fresh tree while the UI is otherwise idle. During a
 // run the engine already emits `mini-frame` off the trees it dumps, so this stays out
 // of its way — the panel is live either way, just from a different source.
 async function pollLiveMini() {
-  if (!mirror.on || $("#runBtn").disabled) return;
+  if (!mirror.on || state.runActive) return;
   const now = performance.now();
   if (now - mirror.miniAt < MINI_INTERVAL_MS) return;
   mirror.miniAt = now;
   const serial = state.activeSerial;
   try {
     const { mini, miniNote } = await api("/api/mini?serial=" + encodeURIComponent(serial));
-    if (!mirror.on || state.activeSerial !== serial || $("#runBtn").disabled) return;
+    if (!mirror.on || state.activeSerial !== serial || state.runActive) return;
     setLiveMiniHead("Mini LCD · live, drawn from the view tree");
     drawLiveMini(mini, miniNote);
   } catch { /* the dump lost a race with something else — the next tick retries */ }
@@ -2640,9 +3875,10 @@ async function stopRun() {
   } catch (e) { $("#stopBtn").disabled = false; toast(e.message, true); }
 }
 function clearRunOutput() {
-  if ($("#runBtn").disabled) return toast("Can't clear while a run is in progress", true);
+  if (state.runActive) return toast("Can't clear while a run is in progress", true);
   state.currentRunId = null;
-  $("#runOutput").innerHTML = '<div class="empty-state">Pick one or more flows and press Run.</div>';
+  $("#runOutput").innerHTML = "";
+  renderRunEmpty();
   const mirrorMini = $("#liveMiniCanvas");
   if (mirrorMini) mirrorMini.remove(); // the mini half is run output; the live screen is not
   mirror.lastMini = null;
@@ -2657,7 +3893,7 @@ function itemCard(flow, index, iteration, total) {
   const card = el("div", "item-card" + (multi ? " collapsed" : "")); card.id = "item-" + index;
   const head = el("div", "item-card-head");
   head.title = "Show or hide this flow's log";
-  head.appendChild(el("span", "caret", "▾"));
+  head.appendChild(el("span", "caret", icon("chevron", "rot-down")));
   head.onclick = () => card.classList.toggle("collapsed");
   if (multi) head.appendChild(el("span", "item-num", `${index + 1}/${total}`));
   head.appendChild(el("span", "name", iteration ? `${flow.name} #${iteration}` : flow.name));
@@ -2744,18 +3980,46 @@ function renderTally() {
 // Shared by the live bar and the run-summary card, so the finished run reads with
 // the same counts in the same words as it did while running.
 function paintTally(box, passed, failed, skipped, total) {
-  const bits = [`✓ ${passed} passed`, `✗ ${failed} failed`];
+  const bits = [`<span class="tally-ok">${icon("check")}${passed} passed</span>`, `<span class="tally-fail">${icon("x")}${failed} failed</span>`];
   if (skipped) bits.push(`${skipped} skipped`);
   bits.push(`${passed + failed + skipped} of ${total} done`);
-  box.textContent = bits.join("  ·  ");
+  box.innerHTML = bits.join('<span class="tally-sep">·</span>');
   box.className = "run-tally" + (failed ? " has-fail" : "");
   return box;
 }
+const logClock = () => new Date().toLocaleTimeString([], { hour12: false });
 function addLog(index, msg, cls) {
   const log = $("#log-" + index);
-  if (!log) return;
-  log.appendChild(el("div", "log-line " + (cls || ""), msg));
+  if (!log) return null;
+  const line = el("div", "log-line " + (cls || ""));
+  line.append(el("span", "log-t", logClock()), el("span", "log-m", msg));
+  log.appendChild(line);
   scrollRunToBottom();
+  return line;
+}
+// The step that is running in each item card, so its line can be closed with a
+// verdict and a duration when the engine reports the step's end.
+const openSteps = new Map(); // item index -> { line, startTs }
+const fmtStepMs = (ms) => (ms < 1000 ? `${Math.round(ms)}ms` : fmtDuration(ms));
+function openStepLine(index, text) {
+  closeStepLine(index, null);
+  const line = addLog(index, text, "step");
+  if (!line) return;
+  line.appendChild(el("span", "step-status running", "RUNNING"));
+  openSteps.set(index, { line, startTs: performance.now() });
+}
+// status null = the step never reported back (the run was stopped under it).
+function closeStepLine(index, status) {
+  const open = openSteps.get(index);
+  if (!open) return;
+  openSteps.delete(index);
+  const tag = open.line.querySelector(".step-status");
+  if (!tag) return;
+  if (!status) return tag.remove();
+  const passed = status === "passed";
+  tag.className = "step-status " + (passed ? "pass" : "fail");
+  tag.textContent = passed ? "PASS" : "FAIL";
+  open.line.appendChild(el("span", "step-dur", fmtStepMs(performance.now() - open.startTs)));
 }
 function isRunNearBottom() {
   const out = $("#runOutput");
@@ -2898,12 +4162,12 @@ function handleRunEvent(m) {
   const idx = d.itemIndex;
   switch (m.event) {
     case "item-start": repeatOnItemStart(d.index); setBadge(d.index, "running"); startItemTimer(d.index); break;
-    case "step-start": addLog(idx, `▶ ${d.index + 1}. ${stepSentence(d.step)}`, "step"); break;
-    case "log": addLog(idx, `   ${d.message}`); break;
+    case "step-start": openStepLine(idx, `${d.index + 1}. ${stepSentence(d.step)}`); break;
+    case "log": addLog(idx, d.message); break;
     // The mini panel's current content, off the tree the engine just read.
     case "mini-frame": drawLiveMini(d.mini, d.miniNote); break;
     case "ab-capture": {
-      addLog(idx, `   🅰🅱 "${d.label}": variant ${d.variantId}`);
+      addLog(idx, `A/B "${d.label}": variant ${d.variantId}`);
       const shots = $("#shots-" + idx);
       // An A/B sample is a capture like any other — show the pair, not just the id.
       if (shots) {
@@ -2913,7 +4177,8 @@ function handleRunEvent(m) {
       break;
     }
     case "step-end":
-      if (d.status === "failed") addLog(idx, `   ✗ ${d.error}`, "fail");
+      closeStepLine(idx, d.status);
+      if (d.status === "failed") addLog(idx, `${icon("x")}${d.error}`, "fail");
       break;
     case "screenshot": {
       const shots = $("#shots-" + idx);
@@ -2921,6 +4186,7 @@ function handleRunEvent(m) {
       break;
     }
     case "item-end": {
+      closeStepLine(d.index, null);
       setBadge(d.index, d.status);
       revealFailedItem(d.index);
       // Freeze the bar on the real server-side duration rather than whatever the
@@ -2935,9 +4201,15 @@ function handleRunEvent(m) {
       }
       if (d.status === "skipped") addLog(d.index, "— skipped (run stopped)", "");
       else if (d.error) addLog(d.index, d.error, "fail");
-      else if (d.status === "passed") addLog(d.index, "✓ passed", "pass");
+      else if (d.status === "passed") addLog(d.index, icon("check") + "passed", "pass");
       repeatOnItemEnd(d.index);
       renderTally();
+      // Stop on failure: ask for the same stop the button does, so the flows that
+      // have not started yet are reported as skipped rather than silently dropped.
+      if (["failed", "error"].includes(d.status) && $("#runStopOnFail")?.checked && state.runActive && !$("#stopBtn").disabled) {
+        addLog(d.index, "Stop on failure is on — stopping the run");
+        stopRun();
+      }
       break;
     }
     case "failure-report": {
@@ -2947,7 +4219,7 @@ function handleRunEvent(m) {
     }
     case "run-stopping":
       $("#stopBtn").disabled = true;
-      addLog(idx, "   Stop requested — finishing current step…");
+      addLog(idx, "Stop requested — finishing current step…");
       break;
     case "run-end":
       setRunActive(false);
@@ -2972,6 +4244,7 @@ async function renderAbReportForRun(runId) {
   if (!runId) return;
   try {
     const run = await api("/api/runs/" + encodeURIComponent(runId));
+    if (state.currentRunId !== runId) return; // output was cleared meanwhile
     renderAbReport(run);
   } catch { /* report is best-effort */ }
 }
@@ -2986,7 +4259,7 @@ function renderAbReport(run) {
   const card = el("div", "ab-report");
   const head = el("div", "ab-report-head");
   head.appendChild(el("h3", null, "A/B Report"));
-  const showBtn = el("button", "btn small", "📺 Show on terminal");
+  const showBtn = el("button", "btn small", icon("tv") + "Show on terminal");
   showBtn.title = "Open this report in the browser on the device screen";
   showBtn.onclick = async () => {
     try {
@@ -3055,7 +4328,7 @@ async function renderRunSummary(runId) {
   // summary modal works too (cloneNode drops listeners — see the delegated handler).
   const failedIds = [...new Set(items.filter((i) => i.status === "failed" || i.status === "error").map((i) => i.flowId).filter(Boolean))];
   if (failedIds.length) {
-    const again = el("button", "btn small primary rerun-failed", `⟳ Rerun ${failedIds.length} failed`);
+    const again = el("button", "btn small primary rerun-failed", `${icon("refresh")}Rerun ${failedIds.length} failed`);
     again.dataset.flows = failedIds.join(",");
     again.style.marginLeft = "auto";
     head.appendChild(again);
@@ -3097,8 +4370,8 @@ async function renderRunSummary(runId) {
   scrollRunToBottom();
 
   // Same card, popped as a modal so the verdict finds you even when you have
-  // scrolled away or are on another tab. The inline copy stays behind, so the run
-  // output is still complete once this is dismissed.
+  // scrolled away or are on another tab. Closing it clears the run output; the
+  // run stays in History.
   const body = $("#summaryModalBody");
   body.replaceChildren(card.cloneNode(true));
   $("#summaryModal").classList.remove("hidden");
@@ -3150,6 +4423,10 @@ function failureBox(runId, f) {
 async function loadHistory() {
   state.history = await api("/api/runs");
   renderHistory();
+  renderRunEmpty();
+  renderHomeRuns();
+  renderHomeStats();
+  syncNavIndicators();
 }
 
 // Per test, across every kept run: how often it passed, how long it takes, and
@@ -3169,7 +4446,7 @@ function renderHistoryByTest(list, wrap) {
       else if (it.status === "failed" || it.status === "error") g.failed++;
       else if (it.status === "skipped") g.skipped++;
       if (it.status === "passed" && it.durationMs > 0) g.durations.push(it.durationMs);
-      if (g.recent.length < 5) g.recent.push({ status: it.status, at: r.startedAt, durationMs: it.durationMs });
+      if (g.recent.length < 5) g.recent.push({ status: it.status, at: r.startedAt, durationMs: it.durationMs, ntrVersion: r.ntrVersion });
     }
   }
   // Flakiest first: what needs attention is at the top.
@@ -3192,13 +4469,14 @@ function renderHistoryByTest(list, wrap) {
     if (g.skipped) parts.push(`${g.skipped} skipped`);
     if (avg != null) parts.push("avg " + fmtDuration(avg));
     if (g.lastAt) parts.push("last " + new Date(g.lastAt).toLocaleString());
+    if (g.recent[0] && g.recent[0].ntrVersion) parts.push("on NTR " + g.recent[0].ntrVersion);
     main.appendChild(el("div", "hist-summary", parts.join(" · ")));
 
     // Same squares as the Run picker, oldest on the left.
     const dots = el("div", "run-flow-runs");
     for (const r of [...g.recent].reverse()) {
       const dot = el("span", "run-dot " + r.status);
-      dot.title = `${r.status}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}`;
+      dot.title = `${r.status}${r.at ? " · " + new Date(r.at).toLocaleString() : ""}${r.ntrVersion ? " · NTR " + r.ntrVersion : ""}`;
       dots.appendChild(dot);
     }
     main.appendChild(dots);
@@ -3207,13 +4485,53 @@ function renderHistoryByTest(list, wrap) {
   }
 }
 
+// NTR version filter: "" = every run, NO_VERSION = runs with no version recorded,
+// anything else = that exact version. Options are rebuilt from the fetched history
+// (newest version first) so they always match what's there.
+const NO_VERSION = "\u0000none";
+function renderHistVersionFilter(all) {
+  const sel = $("#histVersion");
+  if (!sel) return;
+  const counts = new Map();
+  let none = 0;
+  for (const r of all) r.ntrVersion ? counts.set(r.ntrVersion, (counts.get(r.ntrVersion) || 0) + 1) : none++;
+  // Keep the pick if it still exists; otherwise fall back to every version.
+  if (state.histVersion && state.histVersion !== NO_VERSION && !counts.has(state.histVersion)) state.histVersion = "";
+  if (state.histVersion === NO_VERSION && !none) state.histVersion = "";
+  sel.innerHTML = "";
+  const add = (value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; sel.appendChild(o); };
+  add("", `All NTR versions (${all.length})`);
+  for (const [v, n] of counts) add(v, `NTR ${v} (${n})`); // user text — textContent, not HTML
+  if (none) add(NO_VERSION, `No version recorded (${none})`);
+  sel.value = state.histVersion || "";
+}
+const histVersionMatches = (r) =>
+  !state.histVersion || (state.histVersion === NO_VERSION ? !r.ntrVersion : r.ntrVersion === state.histVersion);
+
 // Two views over the same fetched history: run by run, or rolled up per test.
 function renderHistory() {
-  const list = state.history || [];
+  const all = state.history || [];
   const wrap = $("#historyList");
   wrap.innerHTML = "";
-  $("#histByTest").textContent = state.historyByTest ? "Group by run" : "Group by test";
-  if (!list.length) { wrap.appendChild(el("div", "empty-state", "No runs yet.")); return; }
+  $("#histByTest").innerHTML = icon("layers") + (state.historyByTest ? "Group by run" : "Group by test");
+  renderHistVersionFilter(all);
+  if (!all.length) { wrap.appendChild(emptyState("history", "No runs yet", "Runs started from the Run view are recorded here, with screenshots and reports.")); return; }
+  const list = all.filter(histVersionMatches);
+  // With a version picked, a one-line verdict for that build on top.
+  if (state.histVersion) {
+    const items = list.flatMap((r) => r.items || []);
+    const passed = items.filter((i) => i.status === "passed").length;
+    const failed = items.filter((i) => i.status === "failed" || i.status === "error").length;
+    const tests = new Set(items.map((i) => i.flowId || i.name)).size;
+    const label = state.histVersion === NO_VERSION ? "No version recorded" : "NTR " + state.histVersion;
+    const parts = [`${list.length} run${list.length === 1 ? "" : "s"}`, `${tests} test${tests === 1 ? "" : "s"}`];
+    if (items.length) parts.push(`${passed}/${items.length} passed (${Math.round((passed / items.length) * 100)}%)`);
+    if (failed) parts.push(`${failed} failed`);
+    const head = el("div", "hist-version-summary");
+    const b = el("b"); b.textContent = label;
+    head.append(b, document.createTextNode(" · " + parts.join(" · ")));
+    wrap.appendChild(head);
+  }
   if (state.historyByTest) return renderHistoryByTest(list, wrap);
   for (const r of list) {
     const row = el("div", "hist-row");
@@ -3225,6 +4543,11 @@ function renderHistory() {
 
     const top = el("div", "hist-top");
     top.appendChild(el("span", "rid", r.id));
+    // Every run shows its NTR build; runs from before the version was asked say so.
+    const ver = el("span", "hist-ver" + (r.ntrVersion ? "" : " none"));
+    ver.textContent = "NTR " + (r.ntrVersion || "—"); // user-typed text
+    ver.title = r.ntrVersion ? "NTR version this run was tested against" : "NTR version not recorded for this run";
+    top.appendChild(ver);
     top.appendChild(el("span", "rid hist-time", new Date(r.startedAt).toLocaleString()));
     main.appendChild(top);
 
@@ -3290,13 +4613,21 @@ async function clearHistory() {
 function exportHistory() {
   // The endpoint responds with a Content-Disposition attachment, so a plain
   // navigation triggers the browser download without leaving the page.
-  window.location = "/api/runs/export.xlsx";
+  // Follows the History version filter, so the file holds what's on screen.
+  const v = state.histVersion;
+  window.location = "/api/runs/export.xlsx" + (!v ? "" : v === NO_VERSION ? "?noVersion=1" : "?version=" + encodeURIComponent(v));
 }
 
 // ---------- Restart ----------
-async function restartApp() {
-  if (!confirm("Restart the application?\nThe server relaunches and this page reloads once it's back."))
-    return;
+// Asked in the app's own dialog, which says what is restarted: the button sits in the
+// device bar, and "Restart" there reads as "restart the terminal".
+function restartApp() {
+  $("#restartRunWarn").classList.toggle("hidden", !state.runActive);
+  $("#restartModal").classList.remove("hidden");
+  $("#restartConfirm").focus();
+}
+async function restartServer() {
+  $("#restartModal").classList.add("hidden");
   const btn = $("#restartApp");
   btn.disabled = true;
   try {
@@ -3468,11 +4799,13 @@ function updateLogsControls() {
   const btn = $("#logsToggle");
   const dot = $("#logsDot");
   if (btn) {
-    btn.textContent = state.logs.streaming ? "■ Stop" : "▶ Start";
+    btn.innerHTML = state.logs.streaming ? icon("stop") + "Stop" : icon("play") + "Start";
     btn.classList.toggle("primary", !state.logs.streaming);
     btn.classList.toggle("danger", state.logs.streaming);
   }
   if (dot) dot.classList.toggle("on", state.logs.streaming);
+  syncNavIndicators();
+  syncRunSysLog();
 
   // Surface whether the package filter actually resolved to a running process —
   // otherwise an empty log looks like a broken stream rather than a stopped app.
@@ -3508,7 +4841,7 @@ function setLogsAdvanced(on) {
   const btn = $("#logsAdvToggle");
   btn.classList.toggle("on", on);
   btn.setAttribute("aria-expanded", String(on));
-  btn.textContent = on ? "⚙ Less" : "⚙ More";
+  btn.innerHTML = icon("sliders") + (on ? "Less" : "More");
   try { localStorage.setItem(LOG_ADV_KEY, on ? "1" : ""); } catch { /* private mode — defaults are fine */ }
 }
 const isRawMode = () => state.logs.mode !== "actions";
@@ -3562,20 +4895,20 @@ function applyLogMode() {
 // ---------- User-actions timeline ----------
 const MAX_ACTIONS = 3000;
 const ACTION_KINDS = {
-  tap:    { icon: "👆", cls: "act-do" },
-  type:   { icon: "⌨",  cls: "act-do" },
-  key:    { icon: "⎆",  cls: "act-do" },
-  swipe:  { icon: "↔",  cls: "act-do" },
-  screen: { icon: "📺", cls: "act-screen" },
-  http:   { icon: "🌐", cls: "act-http" },
-  flow:   { icon: "▶",  cls: "act-flow" },
-  app:    { icon: "●",  cls: "act-app" },
-  assert: { icon: "✓",  cls: "act-ok" },
-  pass:   { icon: "✓",  cls: "act-ok" },
-  fail:   { icon: "✗",  cls: "act-fail" },
-  error:  { icon: "⚠",  cls: "act-fail" },
-  wait:   { icon: "⏳", cls: "act-muted" },
-  note:   { icon: "·",  cls: "act-muted" },
+  tap:    { icon: "pointer", cls: "act-do" },
+  type:   { icon: "keyboard",  cls: "act-do" },
+  key:    { icon: "enter",  cls: "act-do" },
+  swipe:  { icon: "swipe",  cls: "act-do" },
+  screen: { icon: "tv", cls: "act-screen" },
+  http:   { icon: "globe", cls: "act-http" },
+  flow:   { icon: "play",  cls: "act-flow" },
+  app:    { icon: "dot",  cls: "act-app" },
+  assert: { icon: "check",  cls: "act-ok" },
+  pass:   { icon: "check",  cls: "act-ok" },
+  fail:   { icon: "x",  cls: "act-fail" },
+  error:  { icon: "alert",  cls: "act-fail" },
+  wait:   { icon: "hourglass", cls: "act-muted" },
+  note:   { icon: "dot",  cls: "act-muted" },
 };
 
 // threadtime prefix, split into the parts the timeline needs: tid, level, tag, message.
@@ -3744,7 +5077,7 @@ function actionRow(a) {
     : a.screen === "main" ? "Main screen (800x1280 Android display)"
     : a.screen === "device" ? "Device-wide — not tied to a screen" : "";
   row.appendChild(scr);
-  row.appendChild(el("span", "i", spec.icon));
+  row.appendChild(el("span", "i", icon(spec.icon)));
   const text = el("span", "x");
   text.textContent = maskSecrets(a.text); // log-derived text is device-controlled
   row.appendChild(text);
@@ -3775,7 +5108,7 @@ function renderActionsFull() {
       "Nothing yet. Run a flow and its steps appear here as it drives the terminal" +
       (state.logs.streaming
         ? ", alongside the calls, restarts and errors the terminal reports."
-        : " — press ▶ Start as well, to capture what the terminal itself does.")));
+        : " — press Start as well, to capture what the terminal itself does.")));
     updateLogCount();
     return;
   }
@@ -3837,6 +5170,7 @@ function handleLogcatMsg(m) {
   // than starting from whatever arrives next — but only draw the view that's open.
   if (isRawMode()) appendLogRows(lines);
   else updateLogCount();
+  appendRunSysLog(lines);
 }
 
 async function startLogs() {
@@ -3892,6 +5226,7 @@ function clearLogs() {
   state.actions = { items: [], pendingHttp: new Map() };
   clearSession();
   renderLogsFull();
+  renderRunSysLog();
 }
 
 // Reflect the current server-side stream state when the tab opens (e.g. it was
@@ -4284,12 +5619,12 @@ function truncNote(ex) {
   // A replay is a new request, so it shows current data — not necessarily what the
   // terminal received at login. Say so rather than passing it off as the original.
   if (ex.fetched) return el("div", "sess-trunc",
-    `✓ Re-fetched in full from the backend (${ex.received} bytes) — reflects data now, not the moment of login.`);
+    icon("check") + `Re-fetched in full from the backend (${ex.received} bytes) — reflects data now, not the moment of login.`);
   if (!ex.partial) return null;
   const known = ex.declared != null ? `${ex.received} of ${ex.declared} bytes` : "cut short";
   const wrap = el("div", "sess-trunc");
   wrap.appendChild(el("span", null,
-    `⚠ Android truncates log messages at ~4KB — only ${known} reached the log. `));
+    icon("alert") + `Android truncates log messages at ~4KB — only ${known} reached the log. `));
   if (ex.method === "GET") {
     const b = el("button", "btn small", ex.fetching ? "Fetching…" : "Fetch full");
     b.disabled = !!ex.fetching;
@@ -4353,7 +5688,8 @@ function itemRow(it) {
 // truncated or stale; this pulls the complete current payload (see fetchFull).
 function refreshBtn(ex) {
   if (!ex || ex.method !== "GET" || !ex.url) return null;
-  const b = el("button", "btn small", ex.fetching ? "…" : "↻");
+  const b = el("button", "btn small icon-only", ex.fetching ? "…" : icon("refresh"));
+  b.setAttribute("aria-label", "Re-fetch this payload");
   b.title = "Re-fetch this payload from the backend (complete, current data)";
   b.disabled = !!ex.fetching;
   b.onclick = (e) => { e.stopPropagation(); fetchFull(ex); };
@@ -4477,7 +5813,7 @@ function bodyLoggingNotice(thing) {
   box.appendChild(code);
   box.appendChild(el("div", null,
     "The app applies the shadow delta as it arrives — no restart or reinstall needed. " +
-    "Re-fetching a payload with ↻ needs the terminal's auth header, which is only logged " +
+    "Re-fetching a payload with the refresh button needs the terminal's auth header, which is only logged " +
     "at BODY level too, so that stays unavailable until the flag is on."));
   return box;
 }
@@ -4582,7 +5918,7 @@ function renderSessionInner() {
         if (cfg.parsed) nestedInto(b, cfg.parsed);
         else if (cfg.fetching) b.appendChild(el("div", "s", "Fetching from the backend…"));
         else b.appendChild(el("div", "s",
-          "The log carried none of this payload (~13KB, cut at 4KB). Press ↻ to fetch it in full."));
+          "The log carried none of this payload (~13KB, cut at 4KB). Press the refresh button to fetch it in full."));
         const note = truncNote(cfg);
         if (note) b.appendChild(note);
         if (cfg.synthetic) b.appendChild(el("div", "sess-trunc",
@@ -4719,7 +6055,7 @@ function diffRows(changes) {
       b.textContent = c.before;
       vals.appendChild(b);
     }
-    if (c.before !== undefined && c.after !== undefined) vals.appendChild(el("span", "cfg-diff-arrow", "→"));
+    if (c.before !== undefined && c.after !== undefined) vals.appendChild(el("span", "cfg-diff-arrow", icon("arrow-right")));
     if (c.after !== undefined) {
       const a = el("span", "cfg-diff-after");
       a.textContent = c.after;
@@ -4928,7 +6264,7 @@ async function reloadDeviceConfig() {
   } catch (e) {
     toast("Reload failed: " + e.message, true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "⟳ Reload on NTR"; }
+    if (btn) { btn.disabled = false; btn.innerHTML = icon("restart") + "Reload on NTR"; }
   }
 }
 
@@ -4969,7 +6305,7 @@ async function loadBuffer({ quiet = false } = {}) {
   } catch (e) {
     if (!quiet) toast("Load buffer: " + e.message, true);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "⭯ Load buffer"; }
+    if (btn) { btn.disabled = false; btn.innerHTML = icon("download") + "Load buffer"; }
   }
 }
 
@@ -5017,7 +6353,7 @@ async function watchDeviceConfig(serial) {
 // the row must keep, and any other sized column sharing the row.
 // Returns a re-clamp function: a view that was display:none while a saved width
 // was restored has to be re-measured once it is actually laid out.
-function setupResizer({ bar, pane, key, def, min, keep, fromRight = false, siblings = [] }) {
+function setupResizer({ bar, pane, key, def, min, keep, max: cap = Infinity, fromRight = false, siblings = [] }) {
   const barEl = $(bar), paneEl = $(pane);
   if (!barEl || !paneEl) return () => {};
   const box = paneEl.parentElement;
@@ -5029,7 +6365,7 @@ function setupResizer({ bar, pane, key, def, min, keep, fromRight = false, sibli
     const laidOut = box.clientWidth > 0;
     const taken = [...box.querySelectorAll(".logs-resizer")].reduce((n, b) => n + b.offsetWidth, 0)
       + siblings.reduce((n, sel) => n + ($(sel)?.getBoundingClientRect().width || 0), 0);
-    const max = laidOut ? Math.max(min, box.clientWidth - taken - keep) : Infinity;
+    const max = Math.min(cap, laidOut ? Math.max(min, box.clientWidth - taken - keep) : Infinity);
     const w = Math.round(Math.min(Math.max(px, min), max));
     paneEl.style.flex = `0 0 ${w}px`;
     paneEl.style.width = `${w}px`;
@@ -5068,6 +6404,357 @@ function setupResizer({ bar, pane, key, def, min, keep, fromRight = false, sibli
   return clamp;
 }
 
+// ---------- Shell + Run workspace ----------
+const store = {
+  get: (key) => { try { return localStorage.getItem(key); } catch { return null; } },
+  set: (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } },
+};
+const NAV_KEY = "ntr.navCollapsed";
+const PREVIEW_KEY = "ntr.previewHidden";
+const SPLIT_KEY = "ntr.runPreviewHeight";
+
+// ---------- Theme ----------
+// "light" | "dark" set explicitly, or "" to follow the OS. index.html applies it before
+// first paint; this keeps it in sync afterwards. Purely presentational: no reload, and a
+// run in flight is untouched.
+const THEME_KEY = "ntr.theme";
+const themeMedia = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+const themePref = () => store.get(THEME_KEY) || "";
+const resolvedTheme = () => { const p = themePref(); return p || (themeMedia && !themeMedia.matches ? "light" : "dark"); };
+function applyTheme() {
+  const t = resolvedTheme();
+  document.documentElement.setAttribute("data-theme", t);
+  const next = t === "dark" ? "light" : "dark";
+  const btn = $("#themeToggle");
+  if (btn) { btn.title = `Switch to ${next} theme`; btn.setAttribute("aria-label", `Switch to ${next} theme`); }
+  syncThemeControls();
+}
+function setThemePref(pref) {
+  store.set(THEME_KEY, pref === "system" ? "" : pref);
+  applyTheme();
+}
+function syncThemeControls() {
+  const p = themePref() || "system";
+  document.querySelectorAll('input[name="themePref"]').forEach((r) => (r.checked = r.value === p));
+}
+function setupTheme() {
+  $("#themeToggle").onclick = () => setThemePref(resolvedTheme() === "dark" ? "light" : "dark");
+  document.querySelectorAll('input[name="themePref"]').forEach((r) => (r.onchange = () => setThemePref(r.value)));
+  themeMedia?.addEventListener?.("change", () => { if (!themePref()) applyTheme(); });
+  applyTheme();
+}
+
+function setNavCollapsed(on) {
+  document.body.classList.toggle("nav-collapsed", on);
+  $("#navCollapse").title = (on ? "Expand the sidebar" : "Collapse the sidebar") + " ([)";
+  store.set(NAV_KEY, on ? "1" : "");
+  // The views just gained or lost width — let every sized pane re-clamp.
+  window.dispatchEvent(new Event("resize"));
+}
+// ---------- Floating live view ----------
+// The main LCD (and the mini panel under it) in a corner of the window while authoring, fed by the frames the
+// mirror already polls. The Run view has the full monitors, so it steps aside there.
+const PIP_KEY = "ntr.pip";
+const pipOn = () => $("#pipToggle").getAttribute("aria-pressed") === "true";
+function setPip(on) {
+  $("#pipToggle").setAttribute("aria-pressed", String(on));
+  store.set(PIP_KEY, on ? "1" : "");
+  syncPip();
+}
+function syncPip() {
+  const pip = $("#pip");
+  const inRun = $("#view-run").classList.contains("active");
+  pip.classList.toggle("hidden", !pipOn() || inRun);
+  pip.classList.toggle("no-frame", !state.activeSerial || !$("#pipImg").getAttribute("src"));
+  $("#pipTitle").textContent = state.activeSerial ? nameForSerial(state.activeSerial) || state.activeSerial : "No device";
+  if (!pip.classList.contains("hidden")) drawPipMini();
+}
+
+// ---------- Sidebar status ----------
+// What is going on in a view you are not looking at: a run in flight, the log
+// stream tailing, the latest run having failed.
+function syncNavIndicators() {
+  const set = (view, cls, title) => {
+    const ind = document.querySelector(`.tab-ind[data-ind="${view}"]`);
+    if (!ind) return;
+    ind.className = "tab-ind" + (cls ? " " + cls : "");
+    ind.title = title || "";
+  };
+  set("run", state.runActive ? "busy" : "", "A run is in progress");
+  set("logs", state.logs.streaming ? "live" : "", "The log stream is running");
+  const last = (state.history || []).find((r) => r.status !== "running");
+  const failed = last && ["failed", "error"].includes(last.status);
+  set("history", failed ? "fail" : "", "The most recent run failed");
+}
+
+// ---------- Reconnect adb ----------
+// A Wi-Fi adb session drops when the terminal sleeps or changes network. Detach and
+// attach again from the top bar instead of a trip to Settings.
+const LAST_WIFI_KEY = "ntr.lastWifiSerial";
+async function reconnectAdb() {
+  if (state.runActive) return toast("A run is in progress — reconnect when it has finished", true);
+  let target = isWirelessSerial(state.activeSerial) ? state.activeSerial : "";
+  if (!target && !state.activeSerial) {
+    target = store.get(LAST_WIFI_KEY) || "";
+    if (!target) target = (await api("/api/wireless").catch(() => ({ devices: [] }))).devices[0]?.serial || "";
+  }
+  if (!target) {
+    return toast(state.activeSerial ? "This terminal is on USB — there is no Wi-Fi session to reconnect"
+                                    : "No Wi-Fi terminal to reconnect — pair one in Settings", true);
+  }
+  const btn = $("#reconnectAdb");
+  btn.disabled = true;
+  btn.classList.add("spinning");
+  const post = (path, body) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    // adb answers "already connected" for a session that has gone stale, so drop it first.
+    await post("/api/wireless/disconnect", { serial: target }).catch(() => {});
+    const r = await post("/api/wireless/connect", { host: target });
+    state.activeSerial = r.serial;
+    await loadDevices();
+    toast("Reconnected to " + deviceLabel(r.serial));
+  } catch (e) {
+    toast("Reconnect failed: " + e.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("spinning");
+  }
+}
+
+// ---------- Keyboard shortcuts ----------
+// Single keys, so they stand down while typing, with a modifier held, or under a dialog.
+function setupShortcuts() {
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const t = e.target;
+    if (t.isContentEditable || t.closest?.("input, textarea, select")) return;
+    if (document.querySelector(".modal:not(.hidden)") || !$("#lightbox").classList.contains("hidden")) return;
+    const key = e.key.toLowerCase();
+    if (key === "s") captureScreens();
+    else if (key === "r") jumpToRun();
+    else if (key === "[") setNavCollapsed(!document.body.classList.contains("nav-collapsed"));
+    else return;
+    e.preventDefault();
+  });
+}
+// R: the Run view, with the last run's flows ticked when nothing is. Starting is
+// still Run on device (or Ctrl/⌘+Enter) — one key should not set a terminal going.
+function jumpToRun() {
+  if (!state.runFlowSelection.size && !state.runActive) {
+    const last = (state.history || [])[0];
+    const ids = [...new Set(((last && last.items) || []).map((i) => i.flowId))].filter((id) => flowById(id));
+    if (ids.length) state.runFlowSelection = new Set(ids);
+  }
+  switchView("run");
+}
+
+function setPreviewHidden(hidden) {
+  $("#runWorkspace").classList.toggle("no-preview", hidden);
+  $("#previewToggle").setAttribute("aria-pressed", String(!hidden));
+  store.set(PREVIEW_KEY, hidden ? "1" : "");
+}
+
+// The drag bar between the device monitors and the log: sizes the monitors, the
+// log takes what is left. Both keep a floor so neither can be dragged away.
+function setupRunSplit() {
+  const bar = $("#runSplitResizer"), pane = $("#liveMirror"), box = $("#runWorkspace");
+  const MIN = 170, KEEP = 180;
+  const set = (px, save = true) => {
+    const max = box.clientHeight ? Math.max(MIN, box.clientHeight - KEEP) : Infinity;
+    const h = Math.round(Math.min(Math.max(px, MIN), max));
+    pane.style.flex = `0 0 ${h}px`;
+    if (save && box.clientHeight) store.set(SPLIT_KEY, String(h));
+  };
+  const saved = Number(store.get(SPLIT_KEY));
+  if (saved) set(saved, false);
+  const onMove = (e) => set(e.clientY - pane.getBoundingClientRect().top);
+  const onUp = () => {
+    bar.classList.remove("dragging");
+    document.body.classList.remove("row-resizing");
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+  };
+  bar.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    bar.classList.add("dragging");
+    document.body.classList.add("row-resizing");
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  });
+  bar.addEventListener("dblclick", () => { pane.style.flex = ""; store.set(SPLIT_KEY, ""); });
+  const clamp = () => { if (pane.style.flex && pane.offsetHeight) set(pane.offsetHeight); };
+  window.addEventListener("resize", clamp);
+  return clamp;
+}
+
+// Which of the two log panes is showing, and the header buttons that go with it.
+function showRunPane(name) {
+  const sys = name === "syslog";
+  document.querySelectorAll("#runTabs .run-tab").forEach((b) => b.classList.toggle("on", b.dataset.pane === name));
+  $("#runOutput").classList.toggle("hidden", sys);
+  $("#runSysLog").classList.toggle("hidden", !sys);
+  $("#clearRunBtn").classList.toggle("hidden", sys);
+  $("#runSysToggle").classList.toggle("hidden", !sys);
+  $("#runSysOpen").classList.toggle("hidden", !sys);
+  if (sys) { $("#jumpLatestBtn").classList.add("hidden"); renderRunSysLog(); }
+  else updateJumpLatestBtn();
+}
+
+// A tail of the same logcat buffer the Logs view shows — enough to watch the
+// terminal while a run goes by, without leaving the Run view. Filtering, search
+// and the session panel stay in the Logs view.
+const RUN_SYSLOG_MAX = 500;
+const runSysLogOpen = () => !$("#runSysLog").classList.contains("hidden");
+function syncRunSysLog() {
+  const btn = $("#runSysToggle");
+  if (!btn) return;
+  btn.textContent = state.logs.streaming ? "Stop stream" : "Start stream";
+  btn.classList.toggle("primary", !state.logs.streaming);
+  if (runSysLogOpen() && !state.logs.lines.length) renderRunSysLog();
+}
+function renderRunSysLog() {
+  const box = $("#runSysLog");
+  if (!box) return;
+  syncRunSysLog();
+  box.innerHTML = "";
+  if (!state.logs.lines.length) {
+    box.appendChild(el("div", "empty-state", state.logs.streaming
+      ? "Streaming logcat — waiting for the first lines…"
+      : state.activeSerial
+        ? "The logcat stream is stopped. Press Start stream to follow the terminal's log here."
+        : "Select a device to stream its log."));
+    return;
+  }
+  for (const entry of state.logs.lines.slice(-RUN_SYSLOG_MAX)) box.appendChild(makeLogRow(entry));
+  box.scrollTop = box.scrollHeight;
+}
+function appendRunSysLog(lines) {
+  const box = $("#runSysLog");
+  if (!box || !runSysLogOpen()) return;
+  if (box.querySelector(".empty-state")) box.innerHTML = "";
+  const follow = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  for (const entry of lines) box.appendChild(makeLogRow(entry));
+  while (box.childElementCount > RUN_SYSLOG_MAX) box.firstElementChild.remove();
+  if (follow) box.scrollTop = box.scrollHeight;
+}
+
+// What the output pane shows while nothing has run: the device a run would use, how
+// to start one, and how the last one went — rather than an empty black panel.
+function renderRunEmpty() {
+  const out = $("#runOutput");
+  if (!out || (out.childElementCount && !out.querySelector(":scope > .run-empty"))) return;
+  const d = state.devices.find((x) => x.serial === state.activeSerial);
+  const wrap = el("div", "run-empty");
+
+  const dev = el("div", "run-empty-card");
+  dev.appendChild(el("div", "run-empty-k", "Device"));
+  if (d) {
+    dev.appendChild(el("div", "run-empty-title", escapeHtml(d.name || d.model || d.serial)));
+    const specs = el("dl", "run-empty-specs");
+    const row = (k, v) => { if (v) specs.append(el("dt", null, k), el("dd", null, escapeHtml(v))); };
+    row("Model", d.model);
+    row("Android", d.androidVersion);
+    row("Serial", d.serial);
+    row("Link", isWirelessSerial(d.serial) ? "Wi-Fi (adb over TCP/IP)" : "USB");
+    dev.appendChild(specs);
+  } else {
+    dev.appendChild(el("div", "run-empty-title", "No device connected"));
+    dev.appendChild(el("p", "hint", "Plug a terminal in with USB, or pair one over Wi-Fi in Settings."));
+  }
+  wrap.appendChild(dev);
+
+  const keys = el("div", "run-empty-card");
+  keys.appendChild(el("div", "run-empty-k", "Start a run"));
+  keys.appendChild(el("p", "run-empty-line", "Tick one or more flows on the left, then press <b>Run on device</b>."));
+  keys.appendChild(el("p", "run-empty-line", "<kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd> runs the selected flows."));
+  wrap.appendChild(keys);
+
+  const last = (state.history || [])[0];
+  const recent = el("div", "run-empty-card");
+  recent.appendChild(el("div", "run-empty-k", "Most recent run"));
+  if (last) {
+    const s = last.summary || {};
+    const head = el("div", "run-empty-title");
+    head.append(el("span", "badge " + last.status, last.status), el("span", "run-empty-when", new Date(last.startedAt).toLocaleString()));
+    recent.appendChild(head);
+    const parts = [];
+    if (s.total) parts.push(`${s.passed}/${s.total} passed`);
+    if (s.failed) parts.push(`${s.failed} failed`);
+    if (s.skipped) parts.push(`${s.skipped} skipped`);
+    if (s.durationMs != null) parts.push(fmtDuration(s.durationMs));
+    if (last.deviceSerial) parts.push(escapeHtml(nameForSerial(last.deviceSerial) || last.deviceSerial));
+    if (parts.length) recent.appendChild(el("p", "run-empty-line", parts.join(" · ")));
+    const more = el("button", "btn small", "Open History");
+    more.onclick = () => switchView("history");
+    recent.appendChild(more);
+  } else {
+    recent.appendChild(el("p", "hint", "No runs recorded yet."));
+  }
+  wrap.appendChild(recent);
+  out.replaceChildren(wrap);
+}
+
+// Send a click on the live main screen to the terminal as a tap. The image is
+// letterboxed inside its box (object-fit: contain), so map through the drawn area.
+async function mirrorTap(e) {
+  const img = e.currentTarget;
+  if (!$("#liveTapToggle").checked || !img.naturalWidth) return;
+  if (state.runActive) return toast("Taps are off while a run is in progress", true);
+  if (!state.activeSerial) return toast("No device selected", true);
+  const r = img.getBoundingClientRect();
+  const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const x = Math.round((e.clientX - r.left - (r.width - img.naturalWidth * scale) / 2) / scale);
+  const y = Math.round((e.clientY - r.top - (r.height - img.naturalHeight * scale) / 2) / scale);
+  if (x < 0 || y < 0 || x > img.naturalWidth || y > img.naturalHeight) return;
+  try {
+    await api("/api/tap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ serial: state.activeSerial, x, y }) });
+  } catch (err) { toast(err.message, true); }
+}
+
+function openRunWorkspace() {
+  resizers.runSplit?.();
+  renderRunEmpty();
+  // The idle summary wants the last run; fetch it once if History was never opened.
+  if (!state.history.length) loadHistory().catch(() => {});
+}
+
+function setupRunWorkspace() {
+  setNavCollapsed(!!store.get(NAV_KEY));
+  $("#navCollapse").onclick = () => setNavCollapsed(!document.body.classList.contains("nav-collapsed"));
+  setPreviewHidden(!!store.get(PREVIEW_KEY));
+  $("#previewToggle").onclick = () => setPreviewHidden(!$("#runWorkspace").classList.contains("no-preview"));
+  resizers.runSplit = setupRunSplit();
+
+  $("#runSearchClear").onclick = () => {
+    $("#runSearch").value = "";
+    state.runFilter = "";
+    renderRunFlowList();
+    $("#runSearch").focus();
+  };
+  document.querySelectorAll("#runFilterPills .pill").forEach((b) =>
+    (b.onclick = () => { state.runPill = b.dataset.filter; renderRunFlowList(); }));
+  const repeat = $("#runRepeat");
+  const bump = (by) => { repeat.value = Math.min(Math.max((parseInt(repeat.value, 10) || 1) + by, 1), 1000); syncRunControls(); };
+  repeat.addEventListener("input", syncRunControls);
+  $("#runRepeatDec").onclick = () => bump(-1);
+  $("#runRepeatInc").onclick = () => bump(1);
+
+  document.querySelectorAll("#runTabs .run-tab").forEach((b) => (b.onclick = () => showRunPane(b.dataset.pane)));
+  $("#runSysToggle").onclick = toggleLogs;
+  $("#runSysOpen").onclick = () => switchView("logs");
+  $("#liveMirrorImg").onclick = mirrorTap;
+  $("#liveTapToggle").onchange = (e) => $("#liveMirror").classList.toggle("tappable", e.target.checked);
+
+  // Ctrl/Cmd + Enter runs the selection from anywhere in the Run view.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey)) return;
+    if (!$("#view-run").classList.contains("active") || document.querySelector(".modal:not(.hidden)")) return;
+    e.preventDefault();
+    if (!$("#runBtn").disabled) runSelected();
+  });
+  renderRunEmpty();
+}
+
 // Re-clamp hooks, keyed by view (see switchView / openScreens).
 const resizers = {};
 function setupResizers() {
@@ -5076,11 +6763,10 @@ function setupResizers() {
     bar: "#logsResizer", pane: "#sessionPanel", key: "ntr.sessionPanelWidth",
     def: 460, min: 260, keep: 320, fromRight: true,
   });
-  // Run: the live device view rides along with the aside, so widening it scales
-  // the mirror, the mini panel and the flow list together.
+  // Run: the flow picker. The device monitors and the log share what is left.
   resizers.run = setupResizer({
-    bar: "#runResizer", pane: "#view-run .run-select", key: "ntr.runAsideWidth",
-    def: 280, min: 240, keep: 320,
+    bar: "#runResizer", pane: "#view-run .run-select", key: "ntr.runPickerWidth",
+    def: 380, min: 340, max: 420, keep: 360,
   });
   resizers.flows = setupResizer({
     bar: "#flowsResizer", pane: "#view-flows .flow-list", key: "ntr.flowListWidth",
@@ -5128,7 +6814,12 @@ let settingsDirty = {}; // key -> string value staged for the next Save
 let settingsFocusSerial = null; // set right before switching here to highlight one row
 
 async function openSettings() {
-  await Promise.all([renderSettingsForm(), renderAttachedDevices(), renderWirelessKnown()]);
+  syncThemeControls();
+  await renderSettingsForm();
+}
+// The Devices view: attached terminals, Wi-Fi pairing, scan and connect.
+async function openDevices() {
+  await Promise.all([renderAttachedDevices(), renderWirelessKnown()]);
   refreshWirelessPairHint();
   if (settingsFocusSerial) {
     const row = document.querySelector(`.settings-device-row[data-serial="${CSS.escape(settingsFocusSerial)}"]`);
@@ -5170,7 +6861,12 @@ function renderSettingsField(f) {
   const head = el("div", "settings-field-head");
   head.appendChild(el("label", null, f.label));
   if (f.restart) head.appendChild(el("span", "settings-badge restart", "restart required"));
-  if (f.envLocked) head.appendChild(el("span", "settings-badge locked", `set via ${f.envName}`));
+  if (f.envLocked) {
+    const lock = el("span", "settings-badge locked", icon("lock") + escapeHtml(`set via ${f.envName}`));
+    lock.title = `Controlled outside this app by the ${f.envName} environment variable — this form cannot change it.`;
+    head.appendChild(lock);
+    wrap.classList.add("locked");
+  }
   wrap.appendChild(head);
   const input = document.createElement(f.choices ? "select" : "input");
   if (f.choices) for (const c of f.choices) input.add(new Option(c, c));
@@ -5275,23 +6971,43 @@ function goHome() {
 // its splitter) only appear once you actually go to Flows or open a flow.
 function applyHome() {
   $("#view-flows").classList.toggle("home", state.home);
+  // Home borrows the Flows view's pane but is not Flows: Overview is the lit tab.
+  if (state.home) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === "overview"));
+    setCrumb("overview");
+  }
+  $("#brandHome").setAttribute("aria-current", state.home ? "page" : "false");
   if (!state.current) renderEditor(); // welcome vs. "pick a flow" depends on state.home
 }
 
+const VIEW_TITLES = { overview: "Overview", flows: "Flows", screens: "Screens", run: "Run", history: "History", logs: "Logs", devices: "Devices", settings: "Settings" };
+function setCrumb(name) {
+  const c = $("#pageCrumb");
+  if (c) c.textContent = VIEW_TITLES[name] || name;
+  document.title = `${VIEW_TITLES[name] || name} · NTR Automation`;
+}
 function switchView(name) {
+  // Overview is the landing page, which lives in the Flows view's editor pane.
+  if (name === "overview") return goHome();
   // Any deliberate navigation leaves the landing page behind.
   state.home = false;
   applyHome();
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
+  setCrumb(name);
+  document.querySelectorAll(".tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.view === name);
+    if (t.dataset.view === name) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
   // Now that the run view has a layout, re-clamp the aside: a width restored while it
   // was hidden could be wider than this window allows.
   if (name === "flows") resizers.flows?.();
-  if (name === "run") { renderRunFlowList(); resizers.run?.(); }
+  if (name === "run") { renderRunFlowList(); resizers.run?.(); openRunWorkspace(); }
   if (name === "history") loadHistory();
   if (name === "screens") openScreens();
   if (name === "logs") { openLogs(); resizers.session?.(); }
   if (name === "settings") openSettings();
+  if (name === "devices") openDevices();
+  syncPip();
 }
 
 function init() {
@@ -5311,7 +7027,20 @@ function init() {
   $("#flowRemoveBtn").onclick = removeSelected;
   $("#flowSelectClear").onclick = () => { state.flowSelection.clear(); renderFlowList(); };
   $("#restartApp").onclick = restartApp;
+  $("#restartConfirm").onclick = restartServer;
+  $("#reconnectAdb").onclick = reconnectAdb;
+  $("#devicesReconnect").onclick = reconnectAdb;
+  $("#topSettings").onclick = () => switchView("settings");
+  setupTheme();
+  $("#pipToggle").onclick = () => setPip(!pipOn());
+  $("#pipClose").onclick = () => setPip(false);
+  if (store.get(PIP_KEY)) setPip(true);
+  setupShortcuts();
   $("#newFlow").onclick = newFlow;
+  $("#newFlowAi").onclick = openAiModal;
+  $("#aiGenerate").onclick = generateAiFlow;
+  $("#aiEditGo").onclick = editFlowWithAi;
+  $("#aiInstruction").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) generateAiFlow(); });
   $("#newFolder").onclick = () => openFolderModal(null);
   $("#newScreen").onclick = newScreenEdit;
   $("#addSection").onclick = addSectionPrompt;
@@ -5320,8 +7049,9 @@ function init() {
   $("#runSearch").oninput = (e) => { state.runFilter = e.target.value; renderRunFlowList(); };
   $("#poolSave").onclick = savePoolForm;
   $("#folderSave").onclick = saveFolder;
-  for (const b of document.querySelectorAll(".run-go")) b.onclick = runSelected;
+  $("#runBtn").onclick = runSelected;
   $("#stopBtn").onclick = stopRun;
+  setupRunWorkspace();
   $("#clearRunBtn").onclick = clearRunOutput;
   $("#jumpLatestBtn").onclick = () => { const out = $("#runOutput"); if (out) out.scrollTop = out.scrollHeight; updateJumpLatestBtn(); };
   $("#runOutput").addEventListener("scroll", updateJumpLatestBtn);
@@ -5378,13 +7108,14 @@ function init() {
   $("#renameDevice").onclick = () => {
     if (!state.activeSerial) return toast("Connect a device first", true);
     settingsFocusSerial = state.activeSerial;
-    switchView("settings");
+    switchView("devices");
   };
   $("#wirelessPair").onclick = wirelessPair;
   $("#wirelessConnect").onclick = () => wirelessConnect();
   $("#wirelessScan").onclick = wirelessScan;
   $("#settingsSave").onclick = saveSettings;
   $("#settingsRestartBtn").onclick = restartApp;
+  $("#histVersion").onchange = (e) => { state.histVersion = e.target.value; renderHistory(); };
   $("#histByTest").onclick = () => { state.historyByTest = !state.historyByTest; renderHistory(); };
   $("#refreshHistory").onclick = loadHistory;
   $("#exportHistory").onclick = exportHistory;
@@ -5396,6 +7127,15 @@ function init() {
   $("#lightbox").onclick = closeLightbox;
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#lightbox").classList.contains("hidden")) closeLightbox(); });
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = (e) => e.target.closest(".modal").classList.add("hidden")));
+  // Dismissing the "Run finished" summary clears the run output, so the next run
+  // starts on an empty pane. (Rerun failed hides it without this — the new run
+  // resets the output itself.)
+  document.querySelectorAll("#summaryModal [data-close]").forEach((b) => {
+    b.onclick = () => {
+      $("#summaryModal").classList.add("hidden");
+      if (!state.runActive) clearRunOutput();
+    };
+  });
   // "Rerun failed" exists in two places at once (the inline summary card and its
   // clone in the modal), so it is handled here by delegation rather than wired per card.
   document.addEventListener("click", (e) => {
@@ -5428,6 +7168,8 @@ function init() {
   loadScreens();
   loadPools();
   loadFlows();
+  loadHistory().catch(() => {}); // the home page's recent runs, and the sidebar's failed-run dot
   setInterval(loadDevices, 4000); // live device detection (handles hot-swapping devices)
+  setInterval(refreshDeviceHealth, HEALTH_INTERVAL_MS);
 }
 init();

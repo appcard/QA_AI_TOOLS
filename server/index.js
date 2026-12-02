@@ -25,6 +25,7 @@ import { createDriver } from "./driver.js";
 import { buildXlsx } from "./xlsx.js";
 import { pruneRuns } from "./retention.js";
 import { validateFlow, validateScreen } from "./flow-validate.js";
+import { generateFlow } from "./ai-author.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -112,6 +113,10 @@ function broadcast(msg) {
 
 // ---- In-memory run registry (also persisted per-run) ----
 const runs = new Map(); // runId -> {id, status, deviceSerial, items, events[], startedAt, finishedAt}
+// runId -> the web driver a running run has open, so the Run view's monitors can
+// show the browser (Teleport / Guacamole / POS) beside the terminal. Kept off the
+// run object itself: that one is JSON-serialized into run.json.
+const liveWebDrivers = new Map();
 let runCounter = 0;
 function nextRunId() {
   const ts = new Date().toISOString().replace(/[:.]/g, "-");
@@ -331,7 +336,7 @@ app.post("/api/wireless/disconnect", async (req, res) => {
 
 app.get("/api/screen", async (req, res) => {
   try {
-    const png = await adb.screencap(req.query.serial);
+    const png = await adb.inBackground(() => adb.screencap(req.query.serial));
     res.set("Content-Type", "image/png").set("Cache-Control", "no-store").send(png);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -500,7 +505,7 @@ app.get("/api/mini", async (req, res) => {
   const { serial } = req.query;
   if (!serial) return res.status(400).json({ error: "serial is required" });
   try {
-    const { mini, note } = await readMini(parseNodes(await adb.uiDumpXml(serial)), serial);
+    const { mini, note } = await adb.inBackground(async () => readMini(parseNodes(await adb.uiDumpXml(serial)), serial));
     res.set("Cache-Control", "no-store").json({ mini, miniNote: note });
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -632,7 +637,7 @@ app.get("/api/logcat/dump", async (req, res) => {
   const { serial, pkg } = req.query;
   if (!serial) return res.status(400).json({ error: "serial is required" });
   try {
-    const text = await adb.dumpLogcat(serial);
+    const text = await adb.inBackground(() => adb.dumpLogcat(serial));
     // Grow the buffer *after* reading it, so the next dump has history to find:
     // these units ship 256 KiB and a vendor app spams it, which evicts a login's
     // HTTP log within minutes.
@@ -852,6 +857,16 @@ app.get("/api/foreground-package", async (req, res) => {
   }
 });
 
+// Charge and foreground window, for the home page's device card.
+app.get("/api/device/health", async (req, res) => {
+  if (!req.query.serial) return res.status(400).json({ error: "serial is required" });
+  try {
+    res.set("Cache-Control", "no-store").json(await adb.inBackground(() => adb.deviceHealth(req.query.serial)));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
+
 // ---------- Screens (reusable assertion targets) ----------
 app.get("/api/screens", async (_req, res) => res.json(await screensStore.listScreens()));
 app.post("/api/screens", async (req, res) => {
@@ -988,6 +1003,64 @@ app.get("/api/flows/:id", async (req, res) => {
   if (!flow) return res.status(404).json({ error: "not found" });
   res.json(flow);
 });
+// Free-text instruction -> a draft flow written by Claude. Not saved: the editor
+// opens it so it is reviewed before Save. Takes a minute or two.
+app.post("/api/flows/generate", async (req, res) => {
+  const instruction = String(req.body?.instruction || "").trim();
+  if (!instruction) return res.status(400).json({ error: "Write what the test should do" });
+  // folderId: the folder the person picked ("" / null = top level). Absent = let Claude pick.
+  const hasFolder = req.body && "folderId" in req.body;
+  const folderId = hasFolder ? req.body.folderId || null : undefined;
+  try {
+    let text = instruction;
+    if (hasFolder) {
+      const folder = folderId && (await store.listFolders()).find((f) => f.id === folderId);
+      if (folderId && !folder) return res.status(400).json({ error: "That folder no longer exists" });
+      text += folder
+        ? `\n\n(The test goes in the folder "${folder.name}": set folderId to "${folder.id}".)`
+        : "\n\n(The test goes at the top level: leave folderId out.)";
+    }
+    const out = await generateFlow({ instruction: text, store, screensStore, pools: await pools.listPools() });
+    if (hasFolder) {
+      if (folderId) out.flow.folderId = folderId;
+      else delete out.flow.folderId;
+    }
+    res.json(out);
+  } catch (e) {
+    console.warn(`  ai-author: ${e.message}`);
+    res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.message });
+  }
+});
+// "Edit with AI": change an existing test from a plain-language instruction. The
+// body carries the flow as it stands in the editor (unsaved edits included). The
+// answer is a draft — nothing is saved; the editor shows it for review.
+app.post("/api/flows/:id/ai-edit", async (req, res) => {
+  const instruction = String(req.body?.instruction || "").trim();
+  if (!instruction) return res.status(400).json({ error: "Write what should change" });
+  const current = req.body?.flow && typeof req.body.flow === "object" ? req.body.flow : await store.getFlow(req.params.id);
+  if (!current) return res.status(404).json({ error: "flow not found" });
+  const { createdAt, updatedAt, steps, ...shown } = current;
+  const text =
+    `Edit the existing test below. Do NOT write a new test from scratch.\n` +
+    `<current_test id="${req.params.id}">\n${JSON.stringify(shown)}\n</current_test>\n\n` +
+    `Change only what the instruction asks for. Keep everything else exactly as it is: the name (unless asked), ` +
+    `folderId, description, variables, flags (approved, regression, buildingBlock), screen order, and every screen ` +
+    `and step the instruction does not touch, verbatim. A screen must never include this test itself ` +
+    `(no includeFlow "${req.params.id}"). Submit the complete updated test. In summary, say what you changed.\n\n` +
+    `<instruction>\n${instruction}\n</instruction>`;
+  try {
+    const out = await generateFlow({ instruction: text, store, screensStore, pools: await pools.listPools() });
+    // Identity and bookkeeping are not Claude's to change.
+    const keep = ["folderId", "description", "approved", "regression", "buildingBlock", "diffNote"];
+    for (const k of keep) { if (k in current) out.flow[k] = current[k]; else delete out.flow[k]; }
+    out.flow.id = req.params.id;
+    if (createdAt) out.flow.createdAt = createdAt;
+    res.json(out);
+  } catch (e) {
+    console.warn(`  ai-author (edit): ${e.message}`);
+    res.status(e.status && e.status < 500 ? e.status : 502).json({ error: e.message });
+  }
+});
 app.post("/api/flows", async (req, res) => {
   try {
     res.json(await store.saveFlow(req.body));
@@ -1065,7 +1138,17 @@ async function expandIncludes(flow, depth = 0) {
     if (!inc) throw new Error(`"${flow.name}" includes unknown flow "${sc.includeFlow}"`);
     const sub = await expandIncludes(inc, depth + 1);
     const target = sub.target || "ntr";
-    for (const s of sub.screens || []) screens.push({ ...s, target: s.target || target });
+    // The including flow can relax screens it doesn't need: `optionalScreens`
+    // names screens of the included flow that this flow only runs when they
+    // show up (e.g. a closing confirmation the E2E test doesn't depend on). The
+    // included flow itself is untouched, so it still requires them when run alone.
+    const relax = new Set((Array.isArray(sc.optionalScreens) ? sc.optionalScreens : []).map((n) => String(n).toLowerCase()));
+    for (const s of sub.screens || []) {
+      const opt = s && relax.has(String(s.name || "").toLowerCase()) && !s.optional
+        ? { optional: true, optionalTimeout: sc.optionalTimeout ?? 20000 }
+        : {};
+      screens.push({ ...s, ...opt, target: s.target || target });
+    }
     vars.push(...(sub.variables || []));
   }
   const names = new Set((flow.variables || []).map((v) => v && v.name));
@@ -1080,7 +1163,7 @@ const targetsOf = (f) => [
 
 // Body: { serial, flowIds: [...] }  -> runs the flows sequentially on the device.
 app.post("/api/run", async (req, res) => {
-  const { serial, flowIds, repeat: repeatRaw } = req.body || {};
+  const { serial, flowIds, repeat: repeatRaw, ntrVersion: ntrVersionRaw } = req.body || {};
   if (!Array.isArray(flowIds) || !flowIds.length)
     return res.status(400).json({ error: "flowIds must be a non-empty array" });
 
@@ -1102,6 +1185,12 @@ app.post("/api/run", async (req, res) => {
   const grouped = [...baseFlows.filter((f) => targetOf(f) === "ntr"), ...baseFlows.filter((f) => targetOf(f) !== "ntr")];
   const targets = [...new Set(grouped.flatMap(targetsOf))];
   if (targets.includes("ntr") && !serial) return res.status(400).json({ error: "serial is required" });
+  // The NTR build under test, typed by whoever started the run, so a result in
+  // history can be traced back to the version it ran against. Free text (builds
+  // are named like "3.14.2" or "1.0.0-test-LS-17693-ntr-1.0.0-combined.145.g6ce5c26"),
+  // trimmed and capped well above the longest real build name.
+  const ntrVersion = String(ntrVersionRaw ?? "").trim().slice(0, 200) || null;
+  if (targets.includes("ntr") && !ntrVersion) return res.status(400).json({ error: "ntrVersion is required" });
 
   // One in-flight run per device, and one web run at a time. A mixed run holds both
   // locks, so it conflicts with anything already using either.
@@ -1139,6 +1228,7 @@ app.post("/api/run", async (req, res) => {
     target: targets.length === 1 ? targets[0] : "mixed",
     targets,
     deviceSerial: targets.includes("ntr") ? serial : null,
+    ntrVersion: targets.includes("ntr") ? ntrVersion : null,
     repeat,
     items: flows.map((f, i) => ({
       flowId: f.id,
@@ -1160,6 +1250,20 @@ app.post("/api/run", async (req, res) => {
     run.finishedAt = new Date().toISOString();
     emit(run, "run-error", { error: e.message });
   });
+});
+
+// A frame of the browser a running run drives (the web half of the monitors).
+// 204 when the run has no browser open (yet, or any more).
+app.get("/api/run/:id/web-screen", async (req, res) => {
+  const drv = liveWebDrivers.get(req.params.id);
+  if (!drv || !drv.liveFrame) return res.status(204).end();
+  try {
+    const jpg = await drv.liveFrame();
+    if (!jpg) return res.status(204).end();
+    res.set("Content-Type", "image/jpeg").set("Cache-Control", "no-store").send(jpg);
+  } catch {
+    res.status(204).end(); // mid-navigation, or the page just closed — the next poll retries
+  }
 });
 
 // Request cancellation of an in-flight run. The engine checks the flag between steps/flows.
@@ -1267,6 +1371,7 @@ app.get("/api/runs", (_req, res) => {
         id: r.id,
         status: r.status,
         deviceSerial: r.deviceSerial,
+        ntrVersion: r.ntrVersion || null,
         items: r.items,
         startedAt: r.startedAt,
         finishedAt: r.finishedAt,
@@ -1294,8 +1399,14 @@ app.get("/api/runs", (_req, res) => {
 // Export run history to an .xlsx workbook: a "Runs" summary sheet (one row per
 // run) plus a "Flows" sheet with per-flow detail. Registered before /:id so the
 // literal "export.xlsx" path isn't captured as a run id.
-app.get("/api/runs/export.xlsx", (_req, res) => {
-  const all = [...runs.values()].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+// Optional filter, matching the History version picker: ?version=<v> exports only
+// runs on that NTR version, ?version= with ?noVersion=1 only runs with none recorded.
+app.get("/api/runs/export.xlsx", (req, res) => {
+  const wantNone = req.query.noVersion === "1";
+  const wantVersion = typeof req.query.version === "string" ? req.query.version : "";
+  const all = [...runs.values()]
+    .filter((r) => (wantNone ? !r.ntrVersion : !wantVersion || r.ntrVersion === wantVersion))
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
   const fmtDur = (r) =>
     r.startedAt && r.finishedAt ? Math.round(((new Date(r.finishedAt) - new Date(r.startedAt)) / 1000) * 10) / 10 : "";
@@ -1320,9 +1431,9 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
   const count = (items, s) => items.filter((i) => i.status === s).length;
 
   const runsSheet = [
-    ["Run ID", "Status", "Started", "Finished", "Duration (s)", "Device", "Flows", "Passed", "Failed", "Skipped", "Flow Details", "A/B Samples", "A/B Breakdown"],
+    ["Run ID", "Status", "Started", "Finished", "Duration (s)", "Device", "NTR Version", "Flows", "Passed", "Failed", "Skipped", "Flow Details", "A/B Samples", "A/B Breakdown"],
   ];
-  const flowsSheet = [["Run ID", "Started", "Flow", "Status", "Error", "Variables"]];
+  const flowsSheet = [["Run ID", "Started", "NTR Version", "Flow", "Status", "Error", "Variables"]];
 
   for (const r of all) {
     const items = r.items || [];
@@ -1333,6 +1444,7 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
       r.finishedAt || "",
       fmtDur(r),
       r.deviceSerial || "",
+      r.ntrVersion || "",
       items.length,
       count(items, "passed"),
       count(items, "failed") + count(items, "error"),
@@ -1345,6 +1457,7 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
       flowsSheet.push([
         r.id,
         r.startedAt || "",
+        r.ntrVersion || "",
         i.name,
         i.status,
         i.error || "",
@@ -1358,9 +1471,12 @@ app.get("/api/runs/export.xlsx", (_req, res) => {
     { name: "Flows", rows: flowsSheet },
   ]);
   const stamp = new Date().toISOString().slice(0, 10);
+  // Filename says which version it holds; the version is user text, so keep it to
+  // filename-safe characters.
+  const tag = wantNone ? "-no-version" : wantVersion ? "-ntr-" + wantVersion.replace(/[^\w.-]+/g, "_") : "";
   res
     .set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    .set("Content-Disposition", `attachment; filename="ntr-run-history-${stamp}.xlsx"`)
+    .set("Content-Disposition", `attachment; filename="ntr-run-history${tag}-${stamp}.xlsx"`)
     .send(buf);
 });
 
@@ -1464,10 +1580,23 @@ function miniPanelSvg(mini, note) {
         body += text(n.text, cx, cy, fitPx(n.text, bw - 6, Math.min(bh * 0.62, 30)), "#f2f5fa");
       } else if (/Image(View|Button)$/.test(n.className)) {
         // An image the panel is showing: we have no pixels for it, only where it
-        // sits and what it is called.
-        body += `<rect x="${b.x1}" y="${b.y1}" width="${bw}" height="${bh}" fill="none" stroke="#39506e" stroke-dasharray="5 4"/>`;
+        // sits and what it is called. A soft tile with a picture glyph stands in,
+        // as drawMiniImagePlaceholder() does on canvas.
         const id = (n.resourceId || "").split("/").pop();
-        if (id && bh > 14) body += text(id, cx, cy, fitPx(id, bw - 6, Math.min(bh * 0.4, 14)), "#6c7f9c");
+        const labelPx = Math.min(11, bh * 0.16);
+        const label = id && bh > 40 && labelPx >= 8 && id.length * labelPx * 0.58 <= bw - 8 ? id : "";
+        const room = bh - (label ? labelPx * 1.6 : 0);
+        const g = Math.min(bw * 0.5, room * 0.5, 44);
+        const gh = g * 0.8;
+        const gx = cx - g / 2;
+        const gy = b.y1 + room / 2 - g * 0.4;
+        const sw = Math.max(1, g / 14).toFixed(1);
+        const pt = (fx, fy) => `${(gx + g * fx).toFixed(1)},${(gy + gh * fy).toFixed(1)}`;
+        body += `<rect x="${b.x1}" y="${b.y1}" width="${bw}" height="${bh}" rx="${Math.min(8, bw / 5, bh / 5)}" fill="#6c7f9c" fill-opacity=".16"/>` +
+          `<rect x="${gx}" y="${gy}" width="${g}" height="${gh}" rx="${g / 8}" fill="none" stroke="#6c7f9c" stroke-width="${sw}"/>` +
+          `<circle cx="${gx + g * 0.3}" cy="${gy + gh * 0.32}" r="${g * 0.08}" fill="#6c7f9c"/>` +
+          `<polyline points="${pt(0.1, 0.85)} ${pt(0.38, 0.55)} ${pt(0.55, 0.72)} ${pt(0.7, 0.45)} ${pt(0.9, 0.85)}" fill="none" stroke="#6c7f9c" stroke-width="${sw}" stroke-linejoin="round"/>`;
+        if (label) body += text(label, cx, gy + gh + labelPx * 1.1, labelPx, "#6c7f9c");
       }
     }
   }
@@ -1561,8 +1690,11 @@ function miniHalfHtml(shot) {
   // doesn't carry, so "unknown" is common: leave it out rather than label the panel
   // with it — the texts below say what it is.
   const named = shot.mini && shot.mini.view && shot.mini.view !== "unknown";
+  const how = shot.mini && shot.mini.layoutOnly
+    ? "layout only: a full-screen dialog hid the panel's text from adb"
+    : "drawn from the view tree (adb cannot capture this panel)";
   const label = shot.mini
-    ? `Mini LCD${named ? " — " + esc(shot.mini.view) : ""} · drawn from the view tree (adb cannot capture this panel)`
+    ? `Mini LCD${named ? " — " + esc(shot.mini.view) : ""} · ${how}`
     : "Mini LCD · nothing to draw";
   return `<div class="half">
     <div class="lbl">${label}</div>
@@ -1683,6 +1815,7 @@ async function executeRun(run, flows, serial) {
       try { await d.endRun?.(); } catch { /* ignore */ }
     }
     drivers.clear();
+    liveWebDrivers.delete(run.id);
     driver = null;
   };
 
@@ -1690,6 +1823,7 @@ async function executeRun(run, flows, serial) {
     if (drivers.has(t)) return (driver = drivers.get(t));
     driver = createDriver({ target: t, serial });
     drivers.set(t, driver);
+    if (t === "web") liveWebDrivers.set(run.id, driver);
     // Prepare the target before its flows execute. NTR: collapse any notification
     // shade and reset the log buffer. Web: launch the browser. Clearing the buffer
     // (`adb logcat -c`) also ends any concurrent `adb logcat` reader, which would

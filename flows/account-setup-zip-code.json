@@ -2,6 +2,8 @@
   "name": "Account Setup - Zip Code",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the Zip Code step of enrollment.\nCovers: types zip 10040 and taps Confirm.\nNot covered: invalid or short zip codes, checking the screen that follows.",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Zip Code",

@@ -2,6 +2,8 @@
   "name": "Account Setup - Birthday",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the Birthday step of enrollment.\nCovers: picks the month and day from the two dropdowns ({{month}}, {{day}}) and taps Confirm.\nNot covered: year, invalid dates, skipping the step, checking the screen that follows.",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "month",

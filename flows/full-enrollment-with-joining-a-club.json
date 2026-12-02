@@ -2,6 +2,7 @@
   "name": "Full Enrollment with Joining a Club",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: enrolls a new member, then joins a club from the Rewards tab.\nCovers: the full English enrollment (phone, e-mail, name, birthday if asked, zip, credit-card offer, featured coupon, Start saving!), then Rewards tab, Join a club with the confirm dialog showing a club name, then My Clubs showing the joined club, and closing it.",
   "folderId": "regression",
   "variables": [
     {
@@ -304,6 +305,11 @@
       ]
     }
   ],
+  "id": "full-enrollment-with-joining-a-club",
+  "createdAt": "2026-10-04T11:05:22.310Z",
+  "updatedAt": "2026-11-29T09:47:20.557Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",
@@ -549,8 +555,5 @@
       "value": "com.appcard.androidterminal:id/dialog_clubs_close",
       "screen": "My Clubs"
     }
-  ],
-  "id": "full-enrollment-with-joining-a-club",
-  "createdAt": "2026-10-04T11:05:22.310Z",
-  "updatedAt": "2026-10-04T11:05:22.310Z"
+  ]
 }

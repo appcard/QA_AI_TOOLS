@@ -24,7 +24,9 @@ export const STEP_TYPES = [
   "assertMatches",
   "screenshot",
   "abCapture",
-  "screenGuard"
+  "screenGuard",
+  "checkDeviceBranch",
+  "provisionDevice"
 ];
 
 const STEP_SET = new Set(STEP_TYPES);
@@ -48,6 +50,13 @@ function checkStep(step, path, errors) {
     if (step.value == null || String(step.value).trim() === "") {
       errors.push(`${path}: "${step.type}" requires value`);
     }
+  }
+  if (step.type === "provisionDevice") {
+    if (step.branchId == null || String(step.branchId).trim() === "") errors.push(`${path}: "provisionDevice" requires branchId`);
+    if (!step.jbrain && (step.laneId == null || String(step.laneId).trim() === "")) errors.push(`${path}: "provisionDevice" requires laneId (or jbrain)`);
+  }
+  if (step.type === "checkDeviceBranch" && step.mode && !["current", "relaunch", "wait"].includes(step.mode)) {
+    errors.push(`${path}: "checkDeviceBranch" mode must be current, relaunch or wait`);
   }
   if (step.type === "tap" && (step.x == null || step.y == null)) {
     errors.push(`${path}: tap requires x and y`);

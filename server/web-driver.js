@@ -8,7 +8,7 @@
 // For a web flow the "app" is a URL: launch(url) navigates the page there, and
 // forceStop is a no-op (a page has nothing to hard-stop).
 import { chromium } from "playwright";
-import { spawn } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -102,6 +102,106 @@ export function defaultChromeProfileDir() {
   }
   return path.join(os.homedir(), ".config", "google-chrome-debug-profile");
 }
+
+// Profile folders of Chrome channels whose *already-open* session can be
+// attached to via chrome://inspect/#remote-debugging ("Allow remote debugging
+// for this browser instance"). Chrome then writes the live endpoint into
+// <profile>/DevToolsActivePort (line 1 = port, line 2 = ws path).
+function liveProfileDir(name) {
+  const key = name.toLowerCase().replace(/[\s_]+/g, "-");
+  const mac = (sub) => path.join(os.homedir(), "Library", "Application Support", "Google", sub);
+  const win = (sub) => path.join(process.env.LOCALAPPDATA || "", "Google", sub, "User Data");
+  const lin = (sub) => path.join(os.homedir(), ".config", sub);
+  const table = {
+    "chrome-beta": process.platform === "darwin" ? mac("Chrome Beta") : process.platform === "win32" ? win("Chrome Beta") : lin("google-chrome-beta"),
+    "chrome": process.platform === "darwin" ? mac("Chrome") : process.platform === "win32" ? win("Chrome") : lin("google-chrome"),
+  };
+  return table[key] || null;
+}
+
+// WEB_CHROME_CDP may be an http(s)/ws URL (classic --remote-debugging-port), or
+// "chrome-beta" / "chrome" / a profile folder path — meaning "the browser that's
+// open right now", resolved through its DevToolsActivePort file. Returns
+// { endpoint, live } where live=true means never launch a browser ourselves.
+export function resolveCdpEndpoint(value) {
+  const v = (value || "").trim();
+  if (!v || /^(https?|wss?):\/\//i.test(v)) return { endpoint: v, live: false };
+  const dir = liveProfileDir(v) || v;
+  const file = path.join(dir, "DevToolsActivePort");
+  if (!fs.existsSync(file)) {
+    throw new Error(
+      `No DevToolsActivePort in ${dir} — open chrome://inspect/#remote-debugging in that browser and turn on "Allow remote debugging for this browser instance"`,
+    );
+  }
+  const [port, wsPath] = fs.readFileSync(file, "utf8").split(/\r?\n/).map((s) => s.trim());
+  if (!/^\d+$/.test(port || "")) throw new Error(`Unreadable ${file}`);
+  return { endpoint: `ws://127.0.0.1:${port}${wsPath || "/devtools/browser"}`, live: true };
+}
+
+// macOS app process names for a WEB_CHROME_CDP value, for the auto-allow below.
+function chromeProcessNames(value) {
+  const key = (value || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (key === "chrome-beta" || /chrome beta/i.test(value)) return ["Google Chrome Beta"];
+  if (key === "chrome") return ["Google Chrome"];
+  return ["Google Chrome Beta", "Google Chrome"];
+}
+
+// Finds Chrome's "Allow remote debugging?" dialog through the macOS
+// Accessibility API and presses Allow. One osascript call lists every UI
+// element of the browser's windows as AppleScript references (fast — asking
+// element by element takes many seconds); the dialog is the "Allow" button
+// whose container also holds "Cancel" or "Turn off in settings", so no other
+// Allow button is ever touched. That reference is then clicked as-is.
+const osa = (args) => new Promise((resolve) => {
+  execFile("osascript", args, { timeout: 10000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) =>
+    resolve(err ? "" : String(stdout)));
+});
+
+export function findAllowButtonRef(listing) {
+  const tail = ' of application "System Events"';
+  const re = /button "Allow" of (.+?) of application "System Events"/g;
+  for (const m of listing.matchAll(re)) {
+    const parent = m[1];
+    const sibling = (name) => listing.includes(`button "${name}" of ${parent}${tail}`);
+    if (sibling("Cancel") || sibling("Turn off in settings")) return `button "Allow" of ${parent}${tail}`;
+  }
+  return null;
+}
+
+async function clickRemoteDebuggingAllow(processNames) {
+  for (const name of processNames) {
+    const listing = await osa(["-s", "s", "-e",
+      `tell application "System Events" to if exists process "${name}" then tell process "${name}" to get entire contents of every window`]);
+    const ref = findAllowButtonRef(listing);
+    if (ref) {
+      await osa(["-e", `tell application "System Events" to click ${ref}`]);
+      return true;
+    }
+  }
+  return false;
+}
+
+// While `pending` is unresolved, keep looking for the remote-debugging prompt
+// and click Allow on it. macOS only (needs Accessibility permission for the
+// app running the server); elsewhere it's a no-op and a human clicks.
+function autoAllowRemoteDebugging(cdpValue, pending) {
+  if (process.platform !== "darwin") return;
+  let done = false;
+  pending.then(() => { done = true; }, () => { done = true; });
+  const names = chromeProcessNames(cdpValue);
+  (async () => {
+    for (let i = 0; i < 240 && !done; i++) {
+      if (await clickRemoteDebuggingAllow(names)) console.log("[web] clicked Allow on Chrome's remote-debugging prompt");
+      if (!done) await new Promise((r) => setTimeout(r, 500));
+    }
+  })();
+}
+
+// One live attach per server: every new CDP connection to an already-open
+// Chrome raises its "Allow remote debugging?" prompt, so connect once and reuse
+// the connection for later runs instead of reconnecting each time.
+let liveBrowser = null;
+let liveEndpoint = null;
 
 // Start Chrome with remote debugging on the port `cdpUrl` points at, using the
 // automation profile (WEB_CHROME_USER_DATA_DIR, default defaultChromeProfileDir()
@@ -210,9 +310,26 @@ export function createWebDriver({ headless = false, viewport = { width: 1366, he
       // path. If nothing is listening on that port yet, start Chrome ourselves
       // on the automation profile and wait for it — the browser then stays open
       // between runs, which is what makes the next run instant.
-      const cdp = (process.env.WEB_CHROME_CDP || "").trim();
+      const { endpoint: cdp, live } = resolveCdpEndpoint(process.env.WEB_CHROME_CDP);
       if (cdp) {
-        browser = await chromium.connectOverCDP(cdp).catch(() => null);
+        // A live attach waits on Chrome's "Allow remote debugging?" prompt —
+        // reuse the open connection when there is one, otherwise connect and
+        // press Allow on the prompt automatically (a human can still click it).
+        if (live && liveBrowser?.isConnected() && liveEndpoint === cdp) {
+          browser = liveBrowser;
+        } else {
+          const connecting = chromium.connectOverCDP(cdp, { timeout: live ? 120000 : 30000 });
+          if (live) autoAllowRemoteDebugging(process.env.WEB_CHROME_CDP, connecting);
+          browser = await connecting.catch((e) => {
+            if (live) throw new Error(`Couldn't attach to the open browser at ${cdp} (click "Allow" on Chrome's remote-debugging prompt?): ${e.message}`);
+            return null;
+          });
+          if (live) {
+            liveBrowser = browser;
+            liveEndpoint = cdp;
+            browser.on("disconnected", () => { if (liveBrowser === browser) liveBrowser = null; });
+          }
+        }
         if (!browser) {
           await startChrome(cdp);
           browser = await chromium.connectOverCDP(cdp).catch((e) => {
@@ -257,13 +374,23 @@ export function createWebDriver({ headless = false, viewport = { width: 1366, he
     screenshot() {
       return requirePage().screenshot({ type: "png" });
     },
+    // A cheap frame for the live monitor: JPEG, short timeout, never throws when
+    // there is no page yet (the browser is still starting) — just returns null.
+    async liveFrame() {
+      if (!page || page.isClosed()) return null;
+      return page.screenshot({ type: "jpeg", quality: 60, timeout: 4000, animations: "allow", caret: "initial" });
+    },
 
     // --- actions ---
     async tap(x, y) {
       await requirePage().mouse.click(x, y);
     },
-    async inputText(text) {
-      await requirePage().keyboard.type(String(text ?? ""));
+    async inputText(text, opts = {}) {
+      const p = requirePage();
+      // replace: select whatever the focused field holds first (e.g. a value the
+      // browser autofilled) so the typed text replaces it instead of appending.
+      if (opts.replace) await p.keyboard.press("ControlOrMeta+A");
+      await p.keyboard.type(String(text ?? ""));
     },
     async pressKey(code) {
       const p = requirePage();

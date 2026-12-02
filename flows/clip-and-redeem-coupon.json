@@ -2,72 +2,285 @@
   "id": "clip-and-redeem-coupon",
   "name": "Clip and Redeem Coupon",
   "appId": "com.appcard.androidterminal",
-  "tags": ["e2e"],
+  "tags": [
+    "e2e"
+  ],
+  "description": "Scope: end to end — a new member enrolls on the NTR, then a sale on the Encor v14 POS uses the member's savings.\nCovers: runs Full Enrollment Process (EN) and Login to teleport and open Encor v14, scans {{item}} on the POS, taps Save now and OK on the NTR, continues the sale, enters round-up code {{roundUpCode}}, pays cash and finalizes, with screenshots at each POS step.\nNot covered: checking the discount amount on the receipt, other tender types, existing members.",
   "folderId": "e2e",
   "variables": [
-    { "name": "item", "value": "10003" },
-    { "name": "roundUpCode", "value": "111160" },
-    { "name": "cashX", "value": "1150" },
-    { "name": "cashY", "value": "780" },
-    { "name": "finalizeX", "value": "1150" },
-    { "name": "finalizeY", "value": "840" }
+    {
+      "name": "item",
+      "value": "10003"
+    },
+    {
+      "name": "roundUpCode",
+      "value": "111160"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
   ],
   "screens": [
-    { "name": "Full Enrollment Process (EN)", "includeFlow": "full-enrollment-process-en" },
-    { "name": "Encor v14 (open the POS)", "includeFlow": "encor-v14" },
+    {
+      "name": "Full Enrollment Process (EN)",
+      "includeFlow": "full-enrollment-process-en",
+      "optionalScreens": [
+        "Start Saving"
+      ],
+      "steps": []
+    },
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
     {
       "name": "POS - Scan Item",
       "target": "web",
-      "wait": { "type": "none" },
+      "wait": {
+        "type": "none"
+      },
       "steps": [
-        { "type": "inputText", "value": "{{item}}" },
-        { "type": "pressKey", "key": "enter", "wait": 3000 },
-        { "type": "screenshot", "name": "pos-item-scanned" }
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
       ]
     },
     {
       "name": "NTR - Save Now",
       "target": "ntr",
-      "wait": { "type": "none" },
+      "wait": {
+        "type": "none"
+      },
       "steps": [
-        { "type": "waitForText", "value": "Save now", "timeout": 30000 },
-        { "type": "tapText", "value": "Save now", "wait": 2000 },
-        { "type": "waitForText", "value": "OK", "timeout": 15000 },
-        { "type": "tapText", "value": "OK", "wait": 2000 },
-        { "type": "screenshot", "name": "ntr-after-save" }
+        {
+          "type": "waitForText",
+          "value": "Save now",
+          "timeout": 30000
+        },
+        {
+          "type": "tapText",
+          "value": "Save now",
+          "wait": 2000
+        },
+        {
+          "type": "waitForText",
+          "value": "OK",
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "OK",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "ntr-after-save"
+        }
       ]
     },
     {
       "name": "POS - Continue",
       "target": "web",
-      "wait": { "type": "none" },
+      "wait": {
+        "type": "none"
+      },
       "steps": [
-        { "type": "pressKey", "key": "enter", "wait": 3000 },
-        { "type": "screenshot", "name": "pos-after-enter" }
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-enter"
+        }
       ]
     },
     {
       "name": "POS - Round Up Code",
       "target": "web",
-      "wait": { "type": "none" },
+      "wait": {
+        "type": "none"
+      },
       "steps": [
-        { "type": "inputText", "value": "{{roundUpCode}}" },
-        { "type": "pressKey", "key": "enter", "wait": 3000 },
-        { "type": "screenshot", "name": "pos-round-up" }
+        {
+          "type": "inputText",
+          "value": "{{roundUpCode}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-round-up"
+        }
       ]
     },
     {
       "name": "POS - Cash and Finalize Sale",
       "target": "web",
-      "wait": { "type": "none" },
+      "wait": {
+        "type": "none"
+      },
       "steps": [
-        { "type": "tap", "x": "{{cashX}}", "y": "{{cashY}}", "wait": 3000 },
-        { "type": "screenshot", "name": "pos-cash" },
-        { "type": "tap", "x": "{{finalizeX}}", "y": "{{finalizeY}}", "wait": 5000 },
-        { "type": "screenshot", "name": "pos-sale-finalized" }
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
       ]
     }
   ],
   "createdAt": "2026-09-16T14:00:00.000Z",
-  "updatedAt": "2026-09-16T14:00:00.000Z"
+  "updatedAt": "2026-11-29T10:08:43.726Z",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "waitForText",
+      "value": "Save now",
+      "timeout": 30000,
+      "screen": "NTR - Save Now"
+    },
+    {
+      "type": "tapText",
+      "value": "Save now",
+      "wait": 2000,
+      "screen": "NTR - Save Now"
+    },
+    {
+      "type": "waitForText",
+      "value": "OK",
+      "timeout": 15000,
+      "screen": "NTR - Save Now"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "wait": 2000,
+      "screen": "NTR - Save Now"
+    },
+    {
+      "type": "screenshot",
+      "name": "ntr-after-save",
+      "screen": "NTR - Save Now"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-enter",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "inputText",
+      "value": "{{roundUpCode}}",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-round-up",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize Sale"
+    }
+  ]
 }

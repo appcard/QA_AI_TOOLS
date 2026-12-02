@@ -1,8 +1,10 @@
 {
   "source": "terminal.apk",
-  "layouts": 41,
+  "layouts": 44,
   "views": {
     "mini_view_reward_item": {
+      "padL": 13,
+      "padR": 13,
       "align": "left",
       "valign": "middle"
     },
@@ -13,6 +15,10 @@
       "maxLines": 3,
       "mini": true
     },
+    "mini_view_item_value_layout>StyleableSeparatorMini": {
+      "mini": true,
+      "color": "primary"
+    },
     "mini_view_item_value": {
       "textSize": 26,
       "align": "left",
@@ -21,7 +27,10 @@
     },
     "mini_view_reward_redeem": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_title": {
       "textSize": 48,
@@ -49,10 +58,12 @@
     },
     "tvBarcodeTitle": {
       "textSize": 26,
+      "align": "left",
       "mini": true
     },
     "tvLoyaltyId": {
       "textSize": 26,
+      "align": "left",
       "mini": true
     },
     "mini_view_blocker_title": {
@@ -87,11 +98,17 @@
     },
     "mini_view_end_session_go_back": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_view_end_session_end": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_view_end_transaction_title": {
       "textSize": 32,
@@ -99,18 +116,51 @@
       "valign": "middle",
       "mini": true
     },
+    "mini_view_end_transaction_saved_layout": {
+      "padL": 15,
+      "padR": 15
+    },
+    "mini_view_end_transaction_saved_layout>TextView": {
+      "textSize": 38,
+      "align": "left",
+      "mini": true,
+      "font": "light"
+    },
     "mini_view_end_transaction_saved": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "bold"
+    },
+    "mini_view_end_transaction_earned_layout": {
+      "padL": 15,
+      "padR": 15
+    },
+    "mini_view_end_transaction_earned_layout>TextView": {
+      "textSize": 38,
+      "align": "left",
+      "mini": true,
+      "font": "light"
     },
     "mini_view_end_transaction_earned": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "bold"
     },
+    "mini_view_end_transaction_redeemed_layout": {
+      "padL": 15,
+      "padR": 15
+    },
+    "mini_view_end_transaction_redeemed_layout>TextView": {
+      "textSize": 38,
+      "align": "left",
+      "mini": true,
+      "font": "light"
+    },
     "mini_view_end_transaction_redeemed": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "bold"
     },
@@ -123,27 +173,42 @@
     },
     "btnMiniBack": {
       "textSize": 21,
-      "padding": 9
+      "padding": 9,
+      "align": "center",
+      "valign": "middle",
+      "button": "plain"
     },
     "tvMiniEmail": {
       "textSize": 26,
       "align": "center",
-      "valign": "middle"
+      "valign": "middle",
+      "textColor": "#000000"
     },
     "mini_view_input_negative": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
     },
     "mini_view_input_text": {
+      "textSize": 21,
+      "align": "left",
       "mini": true
     },
     "tvErrorTitle": {
       "textSize": 36,
+      "align": "left",
       "mini": true
     },
     "tvTryAgain": {
       "textSize": 34.67,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
     },
     "mini_view_item_title": {
       "textSize": 26,
@@ -164,6 +229,23 @@
       "align": "center",
       "valign": "middle",
       "mini": true
+    },
+    "mini_view_item_buttons>Button": {
+      "textSize": 32,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
+    },
+    "mini_lane_closed_message": {
+      "textSize": 43,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 1,
+      "mini": true,
+      "color": "white",
+      "font": "light"
     },
     "mini_view_phone_verification_text": {
       "textSize": 38,
@@ -203,15 +285,25 @@
     },
     "mini_view_provisioning_no": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_view_provisioning_yes": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_view_redeem_cash_back_button": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
     },
     "mini_view_redeem_cash_back_value": {
       "textSize": 38,
@@ -221,10 +313,16 @@
       "font": "light"
     },
     "tvMiniRedeemTitle": {
-      "mini": true
+      "textSize": 32,
+      "align": "center",
+      "valign": "top",
+      "maxLines": 1,
+      "mini": true,
+      "font": "bold"
     },
     "mini_view_reward_item_text": {
       "textSize": 38,
+      "align": "left",
       "mini": true
     },
     "mini_view_reward_item_subtitle": {
@@ -235,7 +333,10 @@
     },
     "mini_view_select_item_back": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "mini_view_select_item_title": {
       "textSize": 26,
@@ -251,12 +352,26 @@
     },
     "mini_exit_to_settings": {
       "textSize": 32,
+      "align": "center",
+      "valign": "middle",
       "mini": true,
-      "font": "light"
+      "textColor": "#ffffff",
+      "font": "light",
+      "button": "primary"
     },
     "mini_go_remote": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "textColor": "#ffffff",
+      "button": "primary"
+    },
+    "back": {
+      "textSize": 21,
+      "align": "center",
+      "valign": "middle",
+      "button": "plain"
     },
     "mini_pin_message": {
       "textSize": 48,
@@ -267,14 +382,27 @@
     },
     "mini_pin_cancel_button": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
     },
     "mini_view_status_shopper_level": {
       "textSize": 32,
-      "padding": 7.5
+      "padding": 7.5,
+      "align": "left",
+      "textColor": "#ffffff",
+      "lato": true,
+      "font": "bold"
     },
     "mini_view_status_name": {
-      "mini": true
+      "textSize": 32,
+      "align": "center",
+      "valign": "top",
+      "maxLines": 1,
+      "mini": true,
+      "font": "bold"
     },
     "mini_view_status_loyalty_layout": {
       "align": "center",
@@ -282,6 +410,7 @@
     },
     "mini_view_status_loyalty": {
       "textSize": 26,
+      "padL": 26,
       "align": "left",
       "valign": "top",
       "maxLines": 1,
@@ -289,21 +418,45 @@
     },
     "tv_status_perks": {
       "textSize": 26,
+      "padR": 26,
+      "align": "left",
       "mini": true
     },
     "mini_view_status_points": {
       "textSize": 26,
+      "padR": 26,
+      "align": "left",
       "mini": true
+    },
+    "optin_sms_container>ImageView": {
+      "image": "ic_optin_phone_24"
     },
     "tv_optin_sms": {
+      "textSize": 21,
       "align": "center",
       "valign": "middle",
       "mini": true
     },
+    "optin_email_container>ImageView": {
+      "image": "ic_optin_email_24"
+    },
     "tv_optin_email": {
+      "textSize": 21,
       "align": "center",
       "valign": "middle",
       "mini": true
+    },
+    "mini_view_status_coupons>ImageView": {
+      "align": "center",
+      "valign": "middle",
+      "image": "ic_coupon_icon"
+    },
+    "mini_view_status_coupons>TextView": {
+      "textSize": 21,
+      "padding": 6,
+      "align": "center",
+      "valign": "middle",
+      "textColor": "#4f9600"
     },
     "mini_view_status_title": {
       "textSize": 38,
@@ -311,6 +464,24 @@
       "valign": "middle",
       "maxLines": 3,
       "mini": true
+    },
+    "mini_view_status_btn_email": {
+      "textSize": 25,
+      "padL": 26,
+      "padR": 26,
+      "align": "center",
+      "valign": "top",
+      "maxLines": 1,
+      "textColor": "#000000",
+      "font": "bold",
+      "button": "plain"
+    },
+    "mini_view_undo_redemption_title": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
     },
     "mini_view_welcome_jbrain_state": {
       "textSize": 20,
@@ -327,21 +498,33 @@
       "mini": true,
       "font": "light"
     },
+    "mini_view_welcome_jbrain_alert>TextView": {
+      "textSize": 34,
+      "padding": 7.5,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "color": "white",
+      "font": "regular"
+    },
     "mini_view_welcome_version": {
       "textSize": 20,
       "padding": 7.5,
+      "align": "left",
       "maxLines": 2,
       "mini": true
     },
     "mini_view_welcome_skin_version": {
       "textSize": 20,
       "padding": 7.5,
+      "align": "left",
       "maxLines": 2,
       "mini": true
     },
     "mini_view_welcome_theme_version": {
       "textSize": 20,
       "padding": 7.5,
+      "align": "left",
       "maxLines": 2,
       "mini": true
     },
@@ -360,15 +543,50 @@
       "valign": "top",
       "maxLines": 2,
       "mini": true
+    },
+    "activity_main_mini_view_end_session": {
+      "textSize": 21,
+      "align": "center",
+      "valign": "middle",
+      "button": "close"
+    },
+    "activity_main_mini_view_employee_indicator": {
+      "image": "ic_employee_indicator"
+    },
+    "activity_main_mini_view_debug_button": {
+      "textSize": 21,
+      "align": "center",
+      "valign": "middle",
+      "button": "close"
     }
   },
   "byText": {
     "Redeem": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
+    },
+    "Waiting for the customer to enter first and last name": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
+    },
+    "OFFLINE MODE": {
+      "textSize": 38,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 2,
+      "mini": true,
+      "color": "white",
+      "font": "bold"
     },
     "Scan this barcode to apply loyalty card.": {
       "textSize": 26,
+      "align": "left",
       "mini": true
     },
     "Transaction in Progress": {
@@ -394,7 +612,7 @@
       "mini": true,
       "font": "light"
     },
-    "Device credentials not found.": {
+    "Device credentials not found.\nPlease reinstall.": {
       "textSize": 38,
       "padding": 7.5,
       "align": "center",
@@ -464,11 +682,17 @@
     },
     "No": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "Yes": {
       "textSize": 34,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
     },
     "Encourage customer to": {
       "textSize": 48,
@@ -485,16 +709,19 @@
     },
     "Saved": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "light"
     },
     "Earned": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "light"
     },
     "Redeemed": {
       "textSize": 38,
+      "align": "left",
       "mini": true,
       "font": "light"
     },
@@ -523,15 +750,24 @@
     "Back": {
       "textSize": 32,
       "padding": 9,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "button": "primary",
+      "mini": true,
+      "fill": false
     },
     "Incorrect Pin Code": {
       "textSize": 36,
+      "align": "left",
       "mini": true
     },
     "Try again": {
       "textSize": 34.67,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary",
+      "fill": false
     },
     "Internet problem": {
       "textSize": 38,
@@ -551,7 +787,26 @@
     },
     "Confirm": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "button": "primary"
+    },
+    "THIS LANE IS CLOSED": {
+      "textSize": 43,
+      "align": "center",
+      "valign": "middle",
+      "maxLines": 1,
+      "mini": true,
+      "color": "white",
+      "font": "light"
+    },
+    "Waiting for customer to link or\ndismiss the phone number.": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
     },
     "Customer accepts getting digital receipt?": {
       "textSize": 48,
@@ -560,7 +815,7 @@
       "mini": true,
       "font": "light"
     },
-    "Waiting for customer to enter": {
+    "Waiting for customer to enter\nmobile number": {
       "textSize": 48,
       "align": "center",
       "valign": "middle",
@@ -606,25 +861,46 @@
     },
     "Exit to Settings": {
       "textSize": 32,
+      "align": "center",
+      "valign": "middle",
       "mini": true,
-      "font": "light"
+      "textColor": "#ffffff",
+      "font": "light",
+      "button": "primary"
     },
     "Go Remote": {
       "textSize": 32,
-      "mini": true
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "textColor": "#ffffff",
+      "button": "primary"
     },
-    "Waiting for the customer": {
+    "Waiting for the customer\nto enter PIN.": {
       "textSize": 48,
       "align": "center",
       "valign": "middle",
       "mini": true,
       "font": "light"
     },
-    "Coupons": {
+    "Opted in": {
+      "textSize": 21,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Subscribed": {
+      "textSize": 21,
+      "align": "center",
+      "valign": "middle",
+      "mini": true
+    },
+    "Coupons\nAvailable": {
       "textSize": 21,
       "padding": 6,
       "align": "center",
-      "valign": "middle"
+      "valign": "middle",
+      "textColor": "#4f9600"
     },
     "Redeemed History": {
       "textSize": 38,
@@ -632,6 +908,13 @@
       "valign": "middle",
       "maxLines": 3,
       "mini": true
+    },
+    "Undo Redemption": {
+      "textSize": 48,
+      "align": "center",
+      "valign": "middle",
+      "mini": true,
+      "font": "light"
     },
     "New Update is Available": {
       "textSize": 48,
@@ -682,8 +965,27 @@
     }
   },
   "images": {
+    "ic_hourglass": "img/ic_hourglass.svg",
     "ic_check": "img/ic_check.png",
     "ic_left": "img/ic_left.png",
-    "ic_right": "img/ic_right.png"
+    "ic_right": "img/ic_right.png",
+    "ic_optin_phone_24": "img/ic_optin_phone_24.svg",
+    "ic_optin_email_24": "img/ic_optin_email_24.svg",
+    "ic_coupon_icon": "img/ic_coupon_icon.svg",
+    "ic_employee_indicator": "img/ic_employee_indicator.png"
+  },
+  "colors": {
+    "close": "#d0021b",
+    "footer": "#dddddd",
+    "general": "#465adc",
+    "indication": "#599f08",
+    "indication_bad": "#aa0014",
+    "indication_warning": "#e5ab00"
+  },
+  "fonts": {
+    "light": "fonts/lato_light.ttf",
+    "regular": "fonts/lato_regular.ttf",
+    "bold": "fonts/lato_bold.ttf",
+    "italic": "fonts/lato_italic.ttf"
   }
 }

@@ -22,8 +22,9 @@ view's click listener directly and never goes through hit-testing.
 
 The engine calls it automatically: any `tapText` / `tapId` / `tapDesc` /
 `tapIfPresent` whose resolved node is on the mini panel is routed here instead of a
-coordinate touch (see `deliverTap` in `server/engine.js`). Install it once per
-terminal:
+coordinate touch (see `deliverTap` in `server/engine.js`). The server
+installs it on a terminal the first time the helper fails to answer there (see
+`runHelper` in `server/adb.js`); to do it by hand:
 
     adb install -r -t tools/mini-clicker/build/mini-clicker.apk
 

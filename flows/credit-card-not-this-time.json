@@ -2,6 +2,8 @@
   "name": "Credit Card - Not this time",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the credit-card offer screen during enrollment, declining it.\nCovers: taps Not this time.\nNot covered: the offer's content, the screen that follows; accepting it (see Credit Card - Send me info).",
+  "buildingBlock": true,
   "screens": [
     {
       "name": "Credit Card",

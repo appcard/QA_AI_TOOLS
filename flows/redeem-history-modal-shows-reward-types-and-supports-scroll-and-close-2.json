@@ -1,0 +1,349 @@
+{
+  "name": "Redeem history modal shows reward types and supports scroll and close",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "regression",
+  "tags": [],
+  "variables": [
+    {
+      "name": "phone",
+      "value": "4132300001"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Login",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Featured Coupon",
+      "optional": true,
+      "optionalTimeout": 20000,
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_featured_title",
+          "timeout": 20000
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        }
+      ]
+    },
+    {
+      "name": "Open Redeem Reward (mini)",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Redeem Reward",
+          "exact": true,
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "Redeem Reward",
+          "exact": true,
+          "wait": 2500
+        },
+        {
+          "type": "waitForText",
+          "value": "Select Reward",
+          "exact": true,
+          "timeout": 15000
+        },
+        {
+          "type": "screenshot",
+          "name": "select-reward"
+        }
+      ]
+    },
+    {
+      "name": "Open Redeemed History",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "redeemed History",
+          "exact": true,
+          "timeout": 15000
+        },
+        {
+          "type": "tapText",
+          "value": "redeemed History",
+          "exact": true,
+          "wait": 2500
+        }
+      ]
+    },
+    {
+      "name": "Verify redeemed history modal",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_title",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Redeemed History",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "In the last 12 months",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Redeemed",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "PTS.",
+          "exact": true
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_recycler_view"
+        },
+        {
+          "type": "screenshot",
+          "name": "redeemed-history-reward-types"
+        }
+      ]
+    },
+    {
+      "name": "Scroll inside modal",
+      "steps": [
+        {
+          "type": "swipe",
+          "x1": 400,
+          "y1": 900,
+          "x2": 400,
+          "y2": 350,
+          "wait": 1500
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "text",
+          "value": "Redeemed",
+          "exact": true
+        },
+        {
+          "type": "screenshot",
+          "name": "redeemed-history-after-scroll"
+        }
+      ]
+    },
+    {
+      "name": "Close modal and verify",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_close",
+          "wait": 2000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_overlay"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_redeems_title"
+        },
+        {
+          "type": "screenshot",
+          "name": "redeemed-history-closed"
+        }
+      ]
+    }
+  ],
+  "description": "Scope: the Redeemed History dialog a member's past redemptions are listed in.\nCovers: logs in with {{phone}}, skips the featured coupon, taps Redeem Reward on the mini screen, then redeemed History; checks the Redeemed History dialog opens (\"In the last 12 months\"), lists Redeemed items including a points-catalog item (PTS.), scrolls the list, taps Close and checks the dialog is gone.\nNot covered: the gift path's history button, the item details (i), the exact items listed — they depend on the member's history.",
+  "approved": true,
+  "regression": true,
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Login"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Login"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_featured_title",
+      "timeout": 20000,
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "Featured Coupon"
+    },
+    {
+      "type": "waitForText",
+      "value": "Redeem Reward",
+      "exact": true,
+      "timeout": 15000,
+      "screen": "Open Redeem Reward (mini)"
+    },
+    {
+      "type": "tapText",
+      "value": "Redeem Reward",
+      "exact": true,
+      "wait": 2500,
+      "screen": "Open Redeem Reward (mini)"
+    },
+    {
+      "type": "waitForText",
+      "value": "Select Reward",
+      "exact": true,
+      "timeout": 15000,
+      "screen": "Open Redeem Reward (mini)"
+    },
+    {
+      "type": "screenshot",
+      "name": "select-reward",
+      "screen": "Open Redeem Reward (mini)"
+    },
+    {
+      "type": "waitForText",
+      "value": "redeemed History",
+      "exact": true,
+      "timeout": 15000,
+      "screen": "Open Redeemed History"
+    },
+    {
+      "type": "tapText",
+      "value": "redeemed History",
+      "exact": true,
+      "wait": 2500,
+      "screen": "Open Redeemed History"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_title",
+      "timeout": 20000,
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Redeemed History",
+      "exact": true,
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "In the last 12 months",
+      "exact": true,
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Redeemed",
+      "exact": true,
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "PTS.",
+      "exact": true,
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_recycler_view",
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "screenshot",
+      "name": "redeemed-history-reward-types",
+      "screen": "Verify redeemed history modal"
+    },
+    {
+      "type": "swipe",
+      "x1": 400,
+      "y1": 900,
+      "x2": 400,
+      "y2": 350,
+      "wait": 1500,
+      "screen": "Scroll inside modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_title",
+      "screen": "Scroll inside modal"
+    },
+    {
+      "type": "assertVisible",
+      "by": "text",
+      "value": "Redeemed",
+      "exact": true,
+      "screen": "Scroll inside modal"
+    },
+    {
+      "type": "screenshot",
+      "name": "redeemed-history-after-scroll",
+      "screen": "Scroll inside modal"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_close",
+      "wait": 2000,
+      "screen": "Close modal and verify"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_overlay",
+      "screen": "Close modal and verify"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_redeems_title",
+      "screen": "Close modal and verify"
+    },
+    {
+      "type": "screenshot",
+      "name": "redeemed-history-closed",
+      "screen": "Close modal and verify"
+    }
+  ],
+  "id": "redeem-history-modal-shows-reward-types-and-supports-scroll-and-close-2",
+  "createdAt": "2026-11-30T11:01:30.890Z",
+  "updatedAt": "2026-11-30T11:01:30.890Z"
+}

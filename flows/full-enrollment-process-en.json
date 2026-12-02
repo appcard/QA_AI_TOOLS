@@ -2,6 +2,7 @@
   "name": "Full Enrollment Process (EN)",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Scope: enrolls a new member end to end on the NTR keypad, in English.\nCovers: phone entry and confirm (landline prompt if shown), e-mail, first/last name, birthday (if asked), zip code, credit-card offer (A/B screenshot, taps Send me info), featured coupon clip (if shown), Start saving! landing.\nNot covered: field validation, Edit/Skip branches, Not this time on the card offer, checking the saved member data.",
   "folderId": "regression",
   "variables": [
     {
@@ -207,6 +208,11 @@
       ]
     }
   ],
+  "id": "full-enrollment-process-en",
+  "createdAt": "2026-09-10T06:27:30.552Z",
+  "updatedAt": "2026-11-29T09:03:22.928Z",
+  "approved": true,
+  "regression": true,
   "steps": [
     {
       "type": "enterNumber",
@@ -353,8 +359,5 @@
       "value": "Start saving!",
       "screen": "Start Saving"
     }
-  ],
-  "id": "full-enrollment-process-en",
-  "createdAt": "2026-09-10T06:27:30.552Z",
-  "updatedAt": "2026-09-16T13:28:52.922Z"
+  ]
 }

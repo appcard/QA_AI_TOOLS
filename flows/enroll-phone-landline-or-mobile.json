@@ -2,6 +2,8 @@
   "name": "Enroll - Phone (Landline or Mobile)",
   "appId": "com.appcard.androidterminal",
   "tags": [],
+  "description": "Building block — meant to be included in a longer flow, not run on its own.\nScope: the phone-number step of enrollment, for either a landline or a mobile number.\nCovers: types {{phone}}, taps OK, then taps Use this number and Confirm if the landline prompt appears.\nNot covered: the Edit number branch, invalid numbers, checking the screen that follows.",
+  "buildingBlock": true,
   "variables": [
     {
       "name": "phone",
