@@ -377,6 +377,8 @@ async function resetSession(flow, driver, ctx, opts = {}) {
   }
   const mode = resetModeFor(flow, ctx, driver);
   try {
+    // Counted before the relaunch, so only this start's screen loads are waited for.
+    const viewLoadsBefore = await countViewLoads(driver);
     if (mode === "clear") {
       // Wipes storage and cache, which also stops the app — and resets its JBrain
       // client, whose file-backed state a force-stop would preserve.
@@ -387,15 +389,17 @@ async function resetSession(flow, driver, ctx, opts = {}) {
     }
     await sleep(500);
     await driver.launch(pkg);
-    // A cold start takes time — more so after a clear, when the app re-provisions
-    // itself from the server. Wait until the start screen (the welcome keypad) is
-    // actually rendered, so the next run in a batch never taps before it exists.
-    const nodes = await waitForStartScreen(driver, ctx, log, mode === "clear" ? CLEAR_START_TIMEOUT_MS : undefined);
+    // Both modes are a cold start (a force-stop kills the process too), and after a
+    // clear the app also re-provisions itself from the server. Wait until the start
+    // screen (the welcome keypad) is actually rendered, so the next run in a batch
+    // never taps before it exists.
+    const nodes = await waitForStartScreen(driver, ctx, log, COLD_START_TIMEOUT_MS);
     log(`Session reset — ${mode === "clear" ? "cleared and relaunched" : "restarted"} ${pkg} (back to keypad)`);
     // The keypad renders before the lane link is up, so wait for it rather than
     // reporting the state mid-connect. It also keeps the next run in a batch from
     // starting while the app is still deciding whether it has a lane.
     await waitForJbrain(driver, log, nodes, mode);
+    await waitForViewsSettled(driver, log, viewLoadsBefore);
   } catch (e) {
     log(`Session reset failed for "${pkg}": ${e.message}`);
     // Clearing stops the app, so a reset that broke down midway would leave the
@@ -480,9 +484,57 @@ function reportJbrain(nodes, log) {
 // guessing a fixed delay.
 const START_SCREEN_ID = "keypad";
 const START_SCREEN_TIMEOUT_MS = 20000;
-// A start after `pm clear` is slower: the app fetches its config and re-provisions
-// before the keypad renders (measured ~20 s on the PT7010), so allow real headroom.
-const CLEAR_START_TIMEOUT_MS = 60000;
+// A relaunch after a reset is a cold start: the app fetches its config (and after
+// `pm clear` re-provisions) before the keypad renders — ~20 s on the PT7010, past
+// 20 s on the PT7003 — so allow real headroom.
+const COLD_START_TIMEOUT_MS = 60000;
+
+// After a cold start the app renders the keypad from the skin it has, then loads the
+// skin again once its config arrives and rebuilds the screen — on the PT7003 ~60-75 s
+// after the launch, well after the keypad and the JBrain link are up. Digits typed
+// into the first keypad are lost with it. Each load logs this line (tag Terminal).
+const VIEW_LOADED_RE = /initializing view, name: .* successful/g;
+const VIEWS_SETTLE_TIMEOUT_MS = 60000;
+const VIEWS_QUIET_MS = 8000;
+
+// How many screen loads the app has logged so far; null when the log can't be read
+// (not the terminal, or adb busy), which turns the settle wait off.
+async function countViewLoads(driver) {
+  if (typeof driver.readAppLog !== "function") return null;
+  try {
+    return ((await driver.readAppLog()).match(VIEW_LOADED_RE) || []).length;
+  } catch {
+    return null;
+  }
+}
+
+// Wait until the app has loaded its screens since `before` and then logged no further
+// load for VIEWS_QUIET_MS, so a flow doesn't start on a keypad about to be rebuilt.
+// Never throws; on timeout it proceeds, saying so.
+export async function waitForViewsSettled(driver, log, before, { timeoutMs = VIEWS_SETTLE_TIMEOUT_MS, quietMs = VIEWS_QUIET_MS, pollMs = 3000 } = {}) {
+  if (before == null) return;
+  const deadline = Date.now() + timeoutMs;
+  let last = before;
+  let loaded = false;
+  let changedAt = Date.now();
+  while (Date.now() < deadline) {
+    await sleep(pollMs);
+    const now = await countViewLoads(driver);
+    if (now == null) continue;
+    if (now !== last) {
+      // A shrinking count is the log buffer wrapping, not a load; just re-baseline.
+      if (now > last) loaded = true;
+      last = now;
+      changedAt = Date.now();
+      continue;
+    }
+    if (loaded && Date.now() - changedAt >= quietMs) {
+      log("The app finished loading its screens");
+      return;
+    }
+  }
+  log(`The app was still loading its screens ${Math.round(timeoutMs / 1000)} s after the reset — continuing anyway`);
+}
 
 // Poll until the start screen (keypad) is present after a relaunch. Uses the
 // "keypad" screen definition's match elements when available; otherwise falls
