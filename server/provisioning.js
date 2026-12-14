@@ -247,6 +247,25 @@ export async function provisionDevice(step, driver, ctx, log, client = supportTo
   return { code: String(out.code), merchantId, branchId, serial };
 }
 
+// The variables checkDeviceBranch saves, after its prefix (`saveAs`, default "device").
+const DEVICE_VAR_SUFFIXES = ["Id", "MerchantId", "BranchId", "BranchName", "Lane", "LaneId", "Serial", "Status"];
+
+/**
+ * Names of the run variables a step sets while it runs, so a check of a flow's
+ * {{variables}} can count them as declared. Keep in step with checkDeviceBranch and
+ * provisionDevice above.
+ */
+export function varsSetBy(step) {
+  if (!step || typeof step !== "object") return [];
+  const device = (p) => DEVICE_VAR_SUFFIXES.map((s) => `${p}${s}`);
+  if (step.type === "checkDeviceBranch") return device(step.saveAs || "device");
+  if (step.type === "provisionDevice") {
+    // It runs checkDeviceBranch itself (default prefix) when no earlier step did.
+    return [...device("device"), step.saveAs || "provisionCode", "provisionFromBranchId", "provisionBranchId", "provisionSkipped"];
+  }
+  return [];
+}
+
 /** Is a run variable "set"? For a screen's runIf ("name", or "!name" for the opposite). */
 export function varIsSet(vars, expr) {
   const neg = String(expr || "").trim().startsWith("!");

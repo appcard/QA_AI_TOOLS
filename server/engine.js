@@ -121,15 +121,17 @@ function applyVars(step, vars) {
 const DEFAULT_STEP_GAP_MS = 0;
 
 // After a test ends, wait then reset the device session back to the app's start
-// (welcome/keypad) screen: wipe the app's storage and cache, then relaunch. A wipe
-// costs a ~20 s cold start but it is the only reset that leaves nothing behind —
-// no logged-in session, and a JBrain client whose file-backed state a force-stop
-// would preserve. Overridable per-flow via `flow.resetSession` and `flow.resetDelay`
-// (ms):
+// (welcome/keypad) screen. By default the app is force-stopped and relaunched, which
+// keeps its storage. A wipe of storage and cache leaves nothing behind (no logged-in
+// session, and no JBrain client state, which a force-stop preserves), but it costs a
+// ~20 s cold start and clears the terminal's data, so it is opt-in. Overridable
+// per-flow via `flow.resetSession` and `flow.resetDelay` (ms):
 //
-//   undefined | true | "clear"  wipe storage/cache and relaunch (default)
-//   "restart"                   force-stop and relaunch, keeping app storage
-//   false                       no reset at all
+//   undefined | true   the run's default: ctx.resetMode, set from the "Reset after
+//                      each test" setting ("restart" unless changed)
+//   "restart"          force-stop and relaunch, keeping app storage
+//   "clear"            wipe storage/cache and relaunch
+//   false              no reset at all
 export const DEFAULT_APP_ID = "com.appcard.androidterminal";
 
 const RESET_DELAY_MS = 3000;
@@ -336,6 +338,17 @@ async function ensureStartState(flow, driver, ctx) {
   }
 }
 
+// How a reset brings the app back: "clear" (wipe storage and cache) or "restart"
+// (force-stop). The flow's own "clear" / "restart" wins; otherwise the run's default
+// (ctx.resetMode), which is "restart" unless set to "clear". Targets that can't wipe
+// storage (the web driver) always restart.
+export function resetModeFor(flow, ctx, driver) {
+  const asked = flow.resetSession === "clear" || flow.resetSession === "restart"
+    ? flow.resetSession
+    : ctx && ctx.resetMode === "clear" ? "clear" : "restart";
+  return asked === "clear" && driver && driver.clearData ? "clear" : "restart";
+}
+
 // After a test ends, wait then reset the device session to the app's start
 // (welcome/keypad) screen. A plain relaunch only *resumes* a logged-in session,
 // so we force-stop then relaunch for a guaranteed clean start (the app reconnects
@@ -362,9 +375,7 @@ async function resetSession(flow, driver, ctx, opts = {}) {
     log("Session reset skipped — could not determine the app package");
     return;
   }
-  // Wipe by default: the app is only truly back to a fresh session once its storage is
-  // gone. Targets that can't wipe storage (the web driver) fall back to a restart.
-  const mode = flow.resetSession !== "restart" && driver.clearData ? "clear" : "restart";
+  const mode = resetModeFor(flow, ctx, driver);
   try {
     if (mode === "clear") {
       // Wipes storage and cache, which also stops the app — and resets its JBrain
@@ -384,7 +395,7 @@ async function resetSession(flow, driver, ctx, opts = {}) {
     // The keypad renders before the lane link is up, so wait for it rather than
     // reporting the state mid-connect. It also keeps the next run in a batch from
     // starting while the app is still deciding whether it has a lane.
-    await waitForJbrain(driver, log, nodes);
+    await waitForJbrain(driver, log, nodes, mode);
   } catch (e) {
     log(`Session reset failed for "${pkg}": ${e.message}`);
     // Clearing stops the app, so a reset that broke down midway would leave the
@@ -421,7 +432,7 @@ const JBRAIN_UP_TIMEOUT_MS = 45000;
 // Wait for the JBrain link to come up after a reset, then say where it landed. The
 // panel is the only place the app reports it, so this polls the tree — cheap, and only
 // at the end of a run. Never throws.
-async function waitForJbrain(driver, log, firstNodes) {
+async function waitForJbrain(driver, log, firstNodes, mode = "clear") {
   const deadline = Date.now() + JBRAIN_UP_TIMEOUT_MS;
   let nodes = firstNodes;
   let last = null;
@@ -442,7 +453,10 @@ async function waitForJbrain(driver, log, firstNodes) {
   if (last === "down" || last === null)
     log(
       `JBrain did not come up within ${Math.round(JBRAIN_UP_TIMEOUT_MS / 1000)}s of the reset — ` +
-        'the terminal is showing "JBRAIN NOT CONNECTED"; app-side state was already cleared, so this one is the lane\'s end'
+        'the terminal is showing "JBRAIN NOT CONNECTED"; ' +
+        (mode === "clear"
+          ? "app-side state was already cleared, so this one is the lane's end"
+          : 'the restart kept the app\'s JBrain client state — if the link stays down, reset with "clear" (Settings → Reset after each test)')
     );
   return last;
 }

@@ -6,7 +6,9 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "validate-flows": "node tools/validate-flows.mjs",
+    "flow": "node tools/run-flow.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

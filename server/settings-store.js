@@ -63,6 +63,12 @@ export const FIELDS = [
     help: 'A run still "running" past this long is force-stopped, so it can\'t hold a device\'s lock forever. 1800000 = 30 minutes.',
   },
   {
+    key: "resetMode", env: "NTR_RESET_MODE", type: "string", default: "restart", restart: false,
+    choices: ["restart", "clear"],
+    group: "Runs", label: "Reset after each test",
+    help: 'How the app is put back on the keypad after a test, for flows that do not set "resetSession" themselves. restart = force-stop and relaunch, keeping the app\'s data (the terminal stays provisioned). clear = wipe the app\'s storage and cache first (pm clear): nothing survives, JBrain client state included, but the app re-provisions on a ~20 s cold start. A flow\'s own "resetSession": "clear" or "restart" always wins.',
+  },
+  {
     key: "maxStepTimeoutMs", env: "NTR_MAX_STEP_TIMEOUT_MS", type: "number", default: 120000, restart: false, min: 5000, integer: true,
     group: "Runs", label: "Max step timeout (ms)",
     help: "Caps any single step's wait/assert timeout, however a flow's JSON sets it. 120000 = 2 minutes.",

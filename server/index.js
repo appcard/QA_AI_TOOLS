@@ -1161,11 +1161,30 @@ const targetsOf = (f) => [
   ...new Set([f.target || "ntr", ...(f.screens || []).map((sc) => sc && sc.target).filter(Boolean)]),
 ];
 
-// Body: { serial, flowIds: [...] }  -> runs the flows sequentially on the device.
+// Values given for one run ({ name: value }), over what the flows declare. Returns
+// an error message instead when the shape is wrong.
+function parseVarOverrides(raw) {
+  if (raw == null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw)) return 'vars must be an object of { name: "value" }';
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!/^\w+$/.test(k)) return `vars: "${k}" is not a variable name`;
+    if (v == null || typeof v === "object") return `vars: "${k}" needs a text or number value`;
+    out[k] = String(v);
+  }
+  return out;
+}
+
+// Body: { serial, flowIds: [...], ntrVersion, repeat?, vars?, ntrVersionFromDevice? }
+//   -> runs the flows sequentially on the device. `vars` sets variable values for this
+//   run only (they win over the flow's own); `ntrVersionFromDevice` reads the installed
+//   NTR version off the terminal when no ntrVersion is typed.
 app.post("/api/run", async (req, res) => {
-  const { serial, flowIds, repeat: repeatRaw, ntrVersion: ntrVersionRaw } = req.body || {};
+  const { serial, flowIds, repeat: repeatRaw, ntrVersion: ntrVersionRaw, ntrVersionFromDevice, vars: varsRaw } = req.body || {};
   if (!Array.isArray(flowIds) || !flowIds.length)
     return res.status(400).json({ error: "flowIds must be a non-empty array" });
+  const varOverrides = parseVarOverrides(varsRaw);
+  if (typeof varOverrides === "string") return res.status(400).json({ error: varOverrides });
 
   const baseFlows = [];
   for (const id of flowIds) {
@@ -1189,7 +1208,11 @@ app.post("/api/run", async (req, res) => {
   // history can be traced back to the version it ran against. Free text (builds
   // are named like "3.14.2" or "1.0.0-test-LS-17693-ntr-1.0.0-combined.145.g6ce5c26"),
   // trimmed and capped well above the longest real build name.
-  const ntrVersion = String(ntrVersionRaw ?? "").trim().slice(0, 200) || null;
+  let ntrVersion = String(ntrVersionRaw ?? "").trim().slice(0, 200) || null;
+  if (targets.includes("ntr") && !ntrVersion && ntrVersionFromDevice) {
+    ntrVersion = await adb.packageVersion(serial, DEFAULT_APP_ID);
+    if (!ntrVersion) return res.status(400).json({ error: `could not read the NTR version from ${serial} — pass ntrVersion` });
+  }
   if (targets.includes("ntr") && !ntrVersion) return res.status(400).json({ error: "ntrVersion is required" });
 
   // One in-flight run per device, and one web run at a time. A mixed run holds both
@@ -1245,7 +1268,7 @@ app.post("/api/run", async (req, res) => {
   res.json({ runId, repeat });
 
   // Fire and forget; progress streams over the WebSocket.
-  executeRun(run, flows, serial).catch((e) => {
+  executeRun(run, flows, serial, { varOverrides }).catch((e) => {
     run.status = "error";
     run.finishedAt = new Date().toISOString();
     emit(run, "run-error", { error: e.message });
@@ -1780,7 +1803,7 @@ async function noteJbrainAtStart(run, serial) {
   }
 }
 
-async function executeRun(run, flows, serial) {
+async function executeRun(run, flows, serial, { varOverrides = {} } = {}) {
   emit(run, "run-start", { deviceSerial: serial, target: run.target, flows: flows.map((f) => f.name) });
   const runDir = path.join(RUNS_DIR, run.id);
   await fs.mkdir(runDir, { recursive: true });
@@ -1872,6 +1895,7 @@ async function executeRun(run, flows, serial) {
       artifactDir,
       urlBase: `/runs/${run.id}`,
       screens: screenMap,
+      resetMode: settings.get("resetMode"),
       vars: {},
       emit: (ev, data) => {
         if (ev === "failure") failure = data;
@@ -1890,7 +1914,11 @@ async function executeRun(run, flows, serial) {
       for (const v of flow.variables || []) {
         if (!v || !v.name) continue;
         let value, source;
-        if (v.pool) {
+        if (Object.hasOwn(varOverrides, v.name)) {
+          // Given for this run (POST /api/run `vars`, e.g. `npm run flow -- --var`).
+          value = varOverrides[v.name];
+          source = "set for this run";
+        } else if (v.pool) {
           value = await pools.allocate(v.pool);
           source = "from pool";
         } else if (v.type) {
@@ -1912,6 +1940,12 @@ async function executeRun(run, flows, serial) {
         ctx.vars[v.name] = value;
         const shown = v.secret ? "•".repeat(8) : value;
         emit(run, "log", { itemIndex: idx, index: -1, message: `${v.name} = ${shown} (${source})` });
+      }
+      // A value given for a name the flow doesn't declare still reaches its steps.
+      for (const [name, value] of Object.entries(varOverrides)) {
+        if (Object.hasOwn(ctx.vars, name)) continue;
+        ctx.vars[name] = value;
+        emit(run, "log", { itemIndex: idx, index: -1, message: `${name} = ${value} (set for this run)` });
       }
       // Record vars for reproducibility, but mask secrets so they never reach run.json.
       run.items[idx].vars = Object.fromEntries(

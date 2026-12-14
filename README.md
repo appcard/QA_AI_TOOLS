@@ -73,6 +73,45 @@ Change the port with `PORT`, or point at a specific adb with `ADB_PATH`:
 $env:PORT="5000"; $env:ADB_PATH="C:\path\to\adb.exe"; npm start
 ```
 
+### From the terminal
+
+With the server running, a flow can be started without the web page:
+
+```bash
+npm run flow -- keypad-terms-and-privacy-links --device 0123456789ABCDEF
+npm run flow -- before-you-pay-apply-missed-coupon --device 192.168.1.82:5555 --var item=10003
+```
+
+It goes through the server exactly like the **Run** button: the same device lock, run history,
+screenshots and failure reports under `runs/<runId>/`. It prints each step as it runs and exits `0`
+when every flow passed, `1` when one failed or the run was stopped (Ctrl-C asks the server to stop
+it), and `2` on a usage or connection problem, so a script or a CI job can act on the result.
+
+| Option | Meaning |
+|---|---|
+| `--device <serial>` | Terminal to run on. Needed when more than one is attached; the error lists them. |
+| `--var name=value` | Sets a flow variable for this run only (repeatable). Wins over the flow's own value, pool or generator. |
+| `--version <build>` | NTR build the run is recorded against. Default: the `versionName` installed on the terminal. |
+| `--repeat <n>` | Runs the selection n times, like the Run dialog. |
+| `--verbose` | Also prints each step's own log lines. |
+| `--server <url>`, `--token <token>` | Server address (default `http://127.0.0.1:$PORT`) and API token (default `NTR_API_TOKEN`). |
+
+`POST /api/run` takes the same two additions: `vars` (`{ "name": "value" }`) and
+`ntrVersionFromDevice: true`.
+
+### Checking every flow
+
+```bash
+npm run validate-flows                    # flows/
+npm run validate-flows -- --dir <folder>  # another checkout's flows
+```
+
+Runs the save-time validator on every flow and adds what only shows across flows: an `includeFlow`
+naming a flow that doesn't exist, a `{{variable}}` that no flow in the include chain declares and no
+step sets, a flow file whose `id` doesn't match its name, and a file that isn't valid JSON. A declared
+variable left blank is a warning while the flow is unapproved (it is waiting for its test data) and
+an error once it is approved. Exits `1` on any error.
+
 
 ## Settings tab
 
@@ -259,20 +298,26 @@ Every step accepts an optional `wait` (ms) applied after it runs.
 ### Session reset (between runs)
 
 After a flow ends, the run puts the terminal back on the keypad so the next one starts from a known
-screen. It does that by **clearing the app's storage and cache (`pm clear`) and relaunching it**, so
-nothing survives a test: no logged-in session, and no wedged JBrain link. JBrain is an MQTT client
-inside the app whose state is file-backed — a force-stop leaves that state behind and the next
-connect hangs forever, which is why the reset wipes rather than restarts. The cost is a cold start
-(~20 s to the keypad; the app re-provisions from the server, so registration and lane are not lost).
+screen. By default it **force-stops the app and relaunches it**, which keeps the app's data: the
+terminal stays provisioned and nothing on it is wiped.
+
+The alternative is **clearing the app's storage and cache (`pm clear`) before the relaunch**. Then
+nothing survives a test: no logged-in session, and no JBrain client state. JBrain is an MQTT client
+inside the app whose state is file-backed; a force-stop leaves that state behind, and on some
+terminals the next connect hangs. A wipe costs a cold start (~20 s to the keypad, while the app
+re-provisions from the server). Choose it for every run with **Settings → Reset after each test**
+(`NTR_RESET_MODE=clear`), or for one flow with `"resetSession": "clear"`.
+
 The reset then waits for the JBrain link and logs where it landed; the run's start logs it too, so a
-terminal found disconnected isn't mistaken for something a test did.
+terminal found disconnected isn't mistaken for something a test did. If the link stays down after
+restarts, switch that terminal's runs to `clear`.
 
 Results are not shown on the terminal — they live in the web UI, and the terminal is left sitting on
 the keypad.
 
-Per-flow overrides: `"resetSession": "restart"` to force-stop instead of wiping (faster, keeps
-storage), `false` to skip the reset entirely (the next run then starts wherever this one stopped),
-and `"resetDelay"` (ms) to change the pause before it.
+Per-flow overrides: `"resetSession": "restart"` or `"clear"` (beats the setting), `false` to skip the
+reset entirely (the next run then starts wherever this one stopped), and `"resetDelay"` (ms) to
+change the pause before it.
 
 Note that a JBrain drop mid-test ends the customer session — the app PATCHes the session away and
 the panel returns to "Waiting for the next customer" — so a flaky link to the JBrain host shows up

@@ -22,6 +22,22 @@ async function ensureDir() {
   await fs.mkdir(FLOWS_DIR, { recursive: true });
 }
 
+// Screens (named groups of steps) are the source of truth when present; the flat
+// `steps` array is derived from them so older consumers (run history, the flow-list
+// step count) keep working. Derived on every read as well as on save, so a flow
+// file edited by hand can't serve a stale copy.
+export function withFlatSteps(flow) {
+  if (!flow || typeof flow !== "object") return flow;
+  if (Array.isArray(flow.screens) && flow.screens.length) {
+    flow.steps = flow.screens.flatMap((sc) =>
+      (sc && Array.isArray(sc.steps) ? sc.steps : []).map((s) => ({ ...s, screen: sc.name }))
+    );
+  } else {
+    flow.steps = Array.isArray(flow.steps) ? flow.steps : [];
+  }
+  return flow;
+}
+
 export async function listFlows() {
   await ensureDir();
   // Underscore-prefixed files are sidecars (_folders.json, _screens.json), not flows.
@@ -32,7 +48,7 @@ export async function listFlows() {
   for (const f of files) {
     try {
       const raw = await fs.readFile(path.join(FLOWS_DIR, f), "utf8");
-      flows.push(JSON.parse(raw));
+      flows.push(withFlatSteps(JSON.parse(raw)));
     } catch {
       /* skip malformed */
     }
@@ -46,7 +62,7 @@ export async function getFlow(id) {
   try {
     id = assertSafeId(id, "flow id");
     const raw = await fs.readFile(path.join(FLOWS_DIR, `${id}.json`), "utf8");
-    return JSON.parse(raw);
+    return withFlatSteps(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -73,16 +89,7 @@ export async function saveFlow(flow) {
     flow.createdAt = now;
   }
   flow.updatedAt = now;
-  // Screens (named groups of steps) are the source of truth when present; keep a
-  // flat `steps` array derived from them so older consumers (run history, the
-  // flow-list step count) keep working and never drift out of sync.
-  if (Array.isArray(flow.screens) && flow.screens.length) {
-    flow.steps = flow.screens.flatMap((sc) =>
-      (Array.isArray(sc.steps) ? sc.steps : []).map((s) => ({ ...s, screen: sc.name }))
-    );
-  } else {
-    flow.steps = Array.isArray(flow.steps) ? flow.steps : [];
-  }
+  withFlatSteps(flow);
   flow.tags = Array.isArray(flow.tags) ? flow.tags : [];
   const target = flow.target || "ntr";
   if (target === "ntr" && !String(flow.appId || "").trim()) flow.appId = DEFAULT_APP_ID;
