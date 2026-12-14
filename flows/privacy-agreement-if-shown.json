@@ -1,0 +1,51 @@
+{
+  "id": "privacy-agreement-if-shown",
+  "name": "Privacy agreement - agree if shown",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "general",
+  "tags": [],
+  "description": "Include right after a sign-in step. A shopper who still owes the privacy agreement gets its popup before the sign-in continues; this taps Agree. When the popup is not shown within 10 s, nothing runs, so flows for shoppers who already agreed are unaffected.",
+  "createdAt": "2026-12-08T12:00:00.000Z",
+  "updatedAt": "2026-12-08T12:00:00.000Z",
+  "approved": true,
+  "regression": false,
+  "variables": [],
+  "screens": [
+    {
+      "name": "Privacy Agreement",
+      "optional": true,
+      "optionalTimeout": 10000,
+      "presentWhen": [
+        {
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree"
+        }
+      ],
+      "steps": [
+        {
+          "type": "screenshot",
+          "name": "privacy-agreement"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "wait": 3000
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "screenshot",
+      "name": "privacy-agreement",
+      "screen": "Privacy Agreement"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "wait": 3000,
+      "screen": "Privacy Agreement"
+    }
+  ]
+}

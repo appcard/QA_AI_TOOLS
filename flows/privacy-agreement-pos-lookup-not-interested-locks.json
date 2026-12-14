@@ -1,0 +1,488 @@
+{
+  "id": "privacy-agreement-pos-lookup-not-interested-locks",
+  "name": "Privacy agreement - POS-lookup shopper declines, screen locks until the sale ends",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: the cashier lookup (POS) path of the privacy agreement (LS-17925 test plan TA-26, TA-27 and TA-30).\nCovers: the cashier enters the shopper's loyalty ID on the POS; the NTR shows the agreement popup; Cancel then Not Interested; the shopper screen shows the 'Transaction in progress' lock; voiding the sale on the POS lifts it.\nNot covered: the cashier mini ('Legal Consent / Not accepted'), the N message to JBrain (check the terminal log), and the POS completing the sale as anonymous.\nNeeds: a build with the POS lookup path (ntr#127, in the 1.0.0 combined build), appcardapi#299 on prep, and lid set to the loyalty ID of a prep shopper at the lane's merchant who has not agreed to the current agreement. Not approved until that shopper is set.",
+  "createdAt": "2026-12-14T09:00:00.000Z",
+  "updatedAt": "2026-12-14T09:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "lid",
+      "value": ""
+    },
+    {
+      "name": "moreX",
+      "value": "740"
+    },
+    {
+      "name": "moreY",
+      "value": "266"
+    },
+    {
+      "name": "specialFnX",
+      "value": "620"
+    },
+    {
+      "name": "specialFnY",
+      "value": "266"
+    },
+    {
+      "name": "swipeCardX",
+      "value": "620"
+    },
+    {
+      "name": "swipeCardY",
+      "value": "116"
+    },
+    {
+      "name": "voidX",
+      "value": "620"
+    },
+    {
+      "name": "voidY",
+      "value": "66"
+    },
+    {
+      "name": "voidTxnX",
+      "value": "620"
+    },
+    {
+      "name": "voidTxnY",
+      "value": "166"
+    },
+    {
+      "name": "yesX",
+      "value": "620"
+    },
+    {
+      "name": "yesY",
+      "value": "116"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Swipe Member Card",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{specialFnX}}",
+          "y": "{{specialFnY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{swipeCardX}}",
+          "y": "{{swipeCardY}}",
+          "wait": 2000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-swipe-member-card"
+        }
+      ]
+    },
+    {
+      "name": "POS - Enter LID",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{lid}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter"
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-lid-entered"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Agreement Popup",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "timeout": 30000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel"
+        },
+        {
+          "type": "screenshot",
+          "name": "agreement-popup"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Not Interested Locks The Screen",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+          "timeout": 10000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "value": "Transaction in progress"
+        },
+        {
+          "type": "assertVisible",
+          "value": "Please see the cashier for assistance."
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree"
+        },
+        {
+          "type": "screenshot",
+          "name": "transaction-in-progress-lock"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Lock Stays While The Sale Is Open",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title"
+        },
+        {
+          "type": "screenshot",
+          "name": "lock-still-up"
+        }
+      ]
+    },
+    {
+      "name": "POS - Void Transaction",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{moreX}}",
+          "y": "{{moreY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{voidX}}",
+          "y": "{{voidY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{voidTxnX}}",
+          "y": "{{voidTxnY}}",
+          "wait": 2000
+        },
+        {
+          "type": "tap",
+          "x": "{{yesX}}",
+          "y": "{{yesY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-void-yes"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Lock Lifts When The Sale Ends",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title"
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Transaction in progress"
+        },
+        {
+          "type": "screenshot",
+          "name": "lock-lifted"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{specialFnX}}",
+      "y": "{{specialFnY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "tap",
+      "x": "{{swipeCardX}}",
+      "y": "{{swipeCardY}}",
+      "wait": 2000,
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-swipe-member-card",
+      "screen": "POS - Swipe Member Card"
+    },
+    {
+      "type": "inputText",
+      "value": "{{lid}}",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-lid-entered",
+      "screen": "POS - Enter LID"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "timeout": 30000,
+      "screen": "NTR - Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title",
+      "screen": "NTR - Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "screen": "NTR - Agreement Popup"
+    },
+    {
+      "type": "screenshot",
+      "name": "agreement-popup",
+      "screen": "NTR - Agreement Popup"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "wait": 1500,
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+      "timeout": 10000,
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+      "wait": 1500,
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title",
+      "timeout": 10000,
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Transaction in progress",
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "assertVisible",
+      "value": "Please see the cashier for assistance.",
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "screenshot",
+      "name": "transaction-in-progress-lock",
+      "screen": "NTR - Not Interested Locks The Screen"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "NTR - Lock Stays While The Sale Is Open"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title",
+      "screen": "NTR - Lock Stays While The Sale Is Open"
+    },
+    {
+      "type": "screenshot",
+      "name": "lock-still-up",
+      "screen": "NTR - Lock Stays While The Sale Is Open"
+    },
+    {
+      "type": "tap",
+      "x": "{{moreX}}",
+      "y": "{{moreY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{voidX}}",
+      "y": "{{voidY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{voidTxnX}}",
+      "y": "{{voidTxnY}}",
+      "wait": 2000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "tap",
+      "x": "{{yesX}}",
+      "y": "{{yesY}}",
+      "wait": 3000,
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-void-yes",
+      "screen": "POS - Void Transaction"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "NTR - Lock Lifts When The Sale Ends"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_declined_block_title",
+      "screen": "NTR - Lock Lifts When The Sale Ends"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Transaction in progress",
+      "screen": "NTR - Lock Lifts When The Sale Ends"
+    },
+    {
+      "type": "screenshot",
+      "name": "lock-lifted",
+      "screen": "NTR - Lock Lifts When The Sale Ends"
+    }
+  ]
+}

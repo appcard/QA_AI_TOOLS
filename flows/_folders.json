@@ -131,5 +131,12 @@
     "parentId": "ntr",
     "createdAt": "2026-12-02T08:33:58.774Z",
     "updatedAt": "2026-12-02T08:33:58.774Z"
+  },
+  {
+    "id": "ntr-1-0-0",
+    "name": "NTR 1.0.0",
+    "parentId": "ntr",
+    "createdAt": "2026-12-08T12:00:00.000Z",
+    "updatedAt": "2026-12-08T12:00:00.000Z"
   }
 ]

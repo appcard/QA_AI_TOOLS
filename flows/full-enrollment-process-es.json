@@ -88,6 +88,11 @@
       ]
     },
     {
+      "name": "Privacy Agreement",
+      "includeFlow": "privacy-agreement-if-shown",
+      "steps": []
+    },
+    {
       "name": "Add E-mail",
       "steps": [
         {
@@ -275,7 +280,7 @@
   ],
   "id": "full-enrollment-process-es",
   "createdAt": "2026-09-10T11:49:29.822Z",
-  "updatedAt": "2026-11-29T09:40:32.431Z",
+  "updatedAt": "2026-12-08T12:00:00.000Z",
   "approved": true,
   "regression": true,
   "steps": [

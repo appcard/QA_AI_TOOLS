@@ -1,0 +1,298 @@
+{
+  "id": "privacy-agreement-new-shopper-agree",
+  "name": "Privacy agreement - new shopper opens a policy, then agrees",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: the privacy agreement popup a new shopper gets right after entering a new phone number.\nCovers: the popup with its lock badge, title, body and buttons; a policy link opens the viewer inside the popup; Back returns to the agreement; Agree closes it and the sign-in continues to Add E-mail.\nNeeds: an agreement in effect on prep for the merchant. The link tap is a coordinate (linkX/linkY), set for the PT7003 (800x1280): the body is a WebView whose links are not in the view tree.",
+  "createdAt": "2026-12-08T12:00:00.000Z",
+  "updatedAt": "2026-12-08T12:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    },
+    {
+      "name": "linkX",
+      "value": "675"
+    },
+    {
+      "name": "linkY",
+      "value": "270"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Confirm Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Agreement Popup",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_body"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_lock"
+        },
+        {
+          "type": "screenshot",
+          "name": "agreement-popup"
+        }
+      ]
+    },
+    {
+      "name": "Policy Link Opens The Viewer",
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{linkX}}",
+          "y": "{{linkY}}",
+          "wait": 2000
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_viewer",
+          "timeout": 15000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_back"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree"
+        },
+        {
+          "type": "screenshot",
+          "name": "policy-viewer"
+        }
+      ]
+    },
+    {
+      "name": "Back Returns To The Agreement",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_back",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_viewer"
+        },
+        {
+          "type": "screenshot",
+          "name": "back-on-agreement"
+        }
+      ]
+    },
+    {
+      "name": "Agree Continues The Sign-in",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_email_title",
+          "timeout": 20000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_card"
+        },
+        {
+          "type": "screenshot",
+          "name": "after-agree-add-email"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "value": "Use this number",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "value": "Confirm",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "timeout": 20000,
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_body",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_lock",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "screenshot",
+      "name": "agreement-popup",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "tap",
+      "x": "{{linkX}}",
+      "y": "{{linkY}}",
+      "wait": 2000,
+      "screen": "Policy Link Opens The Viewer"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_viewer",
+      "timeout": 15000,
+      "screen": "Policy Link Opens The Viewer"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_back",
+      "screen": "Policy Link Opens The Viewer"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "screen": "Policy Link Opens The Viewer"
+    },
+    {
+      "type": "screenshot",
+      "name": "policy-viewer",
+      "screen": "Policy Link Opens The Viewer"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_back",
+      "wait": 1500,
+      "screen": "Back Returns To The Agreement"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "timeout": 10000,
+      "screen": "Back Returns To The Agreement"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_viewer",
+      "screen": "Back Returns To The Agreement"
+    },
+    {
+      "type": "screenshot",
+      "name": "back-on-agreement",
+      "screen": "Back Returns To The Agreement"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "screen": "Agree Continues The Sign-in"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_email_title",
+      "timeout": 20000,
+      "screen": "Agree Continues The Sign-in"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_card",
+      "screen": "Agree Continues The Sign-in"
+    },
+    {
+      "type": "screenshot",
+      "name": "after-agree-add-email",
+      "screen": "Agree Continues The Sign-in"
+    }
+  ]
+}

@@ -1,0 +1,340 @@
+{
+  "id": "coupon-not-redeemed-anonymous-join",
+  "name": "Coupon Already Redeemed - anonymous Join & save by a shopper who has not redeemed it",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: the control case for the Coupon Already Redeemed popup (test plan C-168-2).\nCovers: an anonymous sale scans an item with a coupon; Join & save on the missed-coupon popup; the shopper signs in with a phone that has not redeemed that coupon; the member screen opens and the Coupon Already Redeemed popup never shows. The sale is then finished on the POS.\nNot covered: that exactly one L goes to the POS after the clip answer (check the terminal log).\nNeeds: set shopperPhone to a prep shopper at the lane's merchant who has not redeemed the coupon item {{item}} triggers. Not approved until that shopper is set.",
+  "createdAt": "2026-12-14T09:00:00.000Z",
+  "updatedAt": "2026-12-14T09:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "shopperPhone",
+      "value": ""
+    },
+    {
+      "name": "item",
+      "value": "10003"
+    },
+    {
+      "name": "roundUpCode",
+      "value": "111160"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Join & save",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Join & save",
+          "timeout": 30000
+        },
+        {
+          "type": "screenshot",
+          "name": "anonymous-missed-coupon"
+        },
+        {
+          "type": "tapText",
+          "value": "Join & save",
+          "wait": 1500
+        },
+        {
+          "type": "enterNumber",
+          "value": "{{shopperPhone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Agreement",
+      "includeFlow": "privacy-agreement-if-shown",
+      "steps": []
+    },
+    {
+      "name": "NTR - Signed In, No Already-Redeemed Popup",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_featured_reject"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/expanded_header_root",
+          "timeout": 30000
+        },
+        {
+          "type": "wait",
+          "ms": 5000
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Coupon already redeemed"
+        },
+        {
+          "type": "screenshot",
+          "name": "member-screen-no-popup"
+        }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-enter"
+        }
+      ]
+    },
+    {
+      "name": "POS - Round Up Code",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{roundUpCode}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-round-up"
+        }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize Sale",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "waitForText",
+      "value": "Join & save",
+      "timeout": 30000,
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "screenshot",
+      "name": "anonymous-missed-coupon",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "tapText",
+      "value": "Join & save",
+      "wait": 1500,
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{shopperPhone}}",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_featured_reject",
+      "screen": "NTR - Signed In, No Already-Redeemed Popup"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/expanded_header_root",
+      "timeout": 30000,
+      "screen": "NTR - Signed In, No Already-Redeemed Popup"
+    },
+    {
+      "type": "wait",
+      "ms": 5000,
+      "screen": "NTR - Signed In, No Already-Redeemed Popup"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Coupon already redeemed",
+      "screen": "NTR - Signed In, No Already-Redeemed Popup"
+    },
+    {
+      "type": "screenshot",
+      "name": "member-screen-no-popup",
+      "screen": "NTR - Signed In, No Already-Redeemed Popup"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-enter",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "inputText",
+      "value": "{{roundUpCode}}",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-round-up",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize Sale"
+    }
+  ]
+}

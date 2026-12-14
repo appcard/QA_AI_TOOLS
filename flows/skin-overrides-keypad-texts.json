@@ -1,0 +1,125 @@
+{
+  "id": "skin-overrides-keypad-texts",
+  "name": "Skin overrides - keypad shows the merchant's configured texts in English and Spanish",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: merchant skin values by name, set in the Support Tool NTR Skin page (test plan C-345-1).\nCovers: the keypad shows the configured welcome_phone_label and footer_title in English; after Esp it shows the configured Spanish welcome_phone_label.\nNot covered: the 'skin overlay ... applied 2, rejected 0' log line, colors and margins (C-345-2/3), rejected values (C-345-4).\nNeeds: NEW_TERMINAL.skin_overrides on the lane's merchant with welcome_phone_label {en: {{phoneLabelEn}}, es: {{phoneLabelEs}}} and footer_title {en: {{footerTitleEn}}}. appcardapi caches the config for 10 minutes, so run it at least 10 minutes after saving. Not approved until the values are set.",
+  "createdAt": "2026-12-14T09:00:00.000Z",
+  "updatedAt": "2026-12-14T09:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "phoneLabelEn",
+      "value": ""
+    },
+    {
+      "name": "phoneLabelEs",
+      "value": ""
+    },
+    {
+      "name": "footerTitleEn",
+      "value": ""
+    }
+  ],
+  "screens": [
+    {
+      "name": "Keypad In English",
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "{{phoneLabelEn}}",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "value": "{{footerTitleEn}}"
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Enter your mobile #",
+          "exact": true
+        },
+        {
+          "type": "screenshot",
+          "name": "keypad-en-overrides"
+        }
+      ]
+    },
+    {
+      "name": "Keypad In Spanish",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "by": "text",
+          "value": "Esp",
+          "exact": true
+        },
+        {
+          "type": "waitForText",
+          "value": "{{phoneLabelEs}}",
+          "timeout": 10000
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Ingresa tu número #",
+          "exact": true
+        },
+        {
+          "type": "screenshot",
+          "name": "keypad-es-overrides"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "waitForText",
+      "value": "{{phoneLabelEn}}",
+      "timeout": 20000,
+      "screen": "Keypad In English"
+    },
+    {
+      "type": "assertVisible",
+      "value": "{{footerTitleEn}}",
+      "screen": "Keypad In English"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Enter your mobile #",
+      "exact": true,
+      "screen": "Keypad In English"
+    },
+    {
+      "type": "screenshot",
+      "name": "keypad-en-overrides",
+      "screen": "Keypad In English"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "text",
+      "value": "Esp",
+      "exact": true,
+      "screen": "Keypad In Spanish"
+    },
+    {
+      "type": "waitForText",
+      "value": "{{phoneLabelEs}}",
+      "timeout": 10000,
+      "screen": "Keypad In Spanish"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Ingresa tu número #",
+      "exact": true,
+      "screen": "Keypad In Spanish"
+    },
+    {
+      "type": "screenshot",
+      "name": "keypad-es-overrides",
+      "screen": "Keypad In Spanish"
+    }
+  ]
+}

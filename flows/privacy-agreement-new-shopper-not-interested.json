@@ -1,0 +1,310 @@
+{
+  "id": "privacy-agreement-new-shopper-not-interested",
+  "name": "Privacy agreement - new shopper declines (Not Interested)",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: declining the privacy agreement popup.\nCovers: Cancel shows the decline screen; Review Terms returns to the agreement; Cancel and then Not Interested end the sign-in and return to the keypad.\nNeeds: an agreement in effect on prep for the merchant.",
+  "createdAt": "2026-12-08T12:00:00.000Z",
+  "updatedAt": "2026-12-08T12:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "phone",
+      "pool": "enroll-phones"
+    }
+  ],
+  "screens": [
+    {
+      "name": "Enter Phone Number",
+      "steps": [
+        {
+          "type": "enterNumber",
+          "value": "{{phone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Confirm Number",
+      "steps": [
+        {
+          "type": "tapIfPresent",
+          "value": "Use this number"
+        },
+        {
+          "type": "tapIfPresent",
+          "value": "Confirm"
+        }
+      ]
+    },
+    {
+      "name": "Agreement Popup",
+      "steps": [
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "timeout": 20000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_body"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel"
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_lock"
+        },
+        {
+          "type": "screenshot",
+          "name": "agreement-popup"
+        }
+      ]
+    },
+    {
+      "name": "Cancel Shows The Decline Screen",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_review"
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree"
+        },
+        {
+          "type": "screenshot",
+          "name": "decline-screen"
+        }
+      ]
+    },
+    {
+      "name": "Review Terms Returns To The Agreement",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_review",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+          "timeout": 10000
+        },
+        {
+          "type": "assertVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel"
+        },
+        {
+          "type": "screenshot",
+          "name": "review-terms"
+        }
+      ]
+    },
+    {
+      "name": "Not Interested Returns To The Keypad",
+      "steps": [
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+          "wait": 1500
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+          "timeout": 10000
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested"
+        },
+        {
+          "type": "waitForId",
+          "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+          "timeout": 15000
+        },
+        {
+          "type": "assertNotVisible",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/dialog_terms_agreement_card"
+        },
+        {
+          "type": "screenshot",
+          "name": "back-on-keypad"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "enterNumber",
+      "value": "{{phone}}",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "Enter Phone Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "value": "Use this number",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "tapIfPresent",
+      "value": "Confirm",
+      "screen": "Confirm Number"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "timeout": 20000,
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_title",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_body",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_lock",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "screenshot",
+      "name": "agreement-popup",
+      "screen": "Agreement Popup"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "wait": 1500,
+      "screen": "Cancel Shows The Decline Screen"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+      "timeout": 10000,
+      "screen": "Cancel Shows The Decline Screen"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_review",
+      "screen": "Cancel Shows The Decline Screen"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "screen": "Cancel Shows The Decline Screen"
+    },
+    {
+      "type": "screenshot",
+      "name": "decline-screen",
+      "screen": "Cancel Shows The Decline Screen"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_review",
+      "wait": 1500,
+      "screen": "Review Terms Returns To The Agreement"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_agree",
+      "timeout": 10000,
+      "screen": "Review Terms Returns To The Agreement"
+    },
+    {
+      "type": "assertVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "screen": "Review Terms Returns To The Agreement"
+    },
+    {
+      "type": "screenshot",
+      "name": "review-terms",
+      "screen": "Review Terms Returns To The Agreement"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_cancel",
+      "wait": 1500,
+      "screen": "Not Interested Returns To The Keypad"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+      "timeout": 10000,
+      "screen": "Not Interested Returns To The Keypad"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_not_interested",
+      "screen": "Not Interested Returns To The Keypad"
+    },
+    {
+      "type": "waitForId",
+      "value": "com.appcard.androidterminal:id/view_welcome_keypad",
+      "timeout": 15000,
+      "screen": "Not Interested Returns To The Keypad"
+    },
+    {
+      "type": "assertNotVisible",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/dialog_terms_agreement_card",
+      "screen": "Not Interested Returns To The Keypad"
+    },
+    {
+      "type": "screenshot",
+      "name": "back-on-keypad",
+      "screen": "Not Interested Returns To The Keypad"
+    }
+  ]
+}

@@ -1,0 +1,400 @@
+{
+  "id": "coupon-already-redeemed-anonymous-join",
+  "name": "Coupon Already Redeemed - anonymous Join & save by a shopper who redeemed it",
+  "target": "ntr",
+  "appId": "com.appcard.androidterminal",
+  "folderId": "ntr-1-0-0",
+  "tags": [],
+  "description": "Scope: the Coupon Already Redeemed popup.\nCovers: an anonymous sale scans an item with a coupon; Join & save on the missed-coupon popup; the shopper signs in with a phone that already redeemed that coupon; the clip answers already redeemed and the popup says so once; ⓘ on the coupon shows where and when it was redeemed; Close dismisses it (test plan C-168-1 and C-168-3). The sale is then finished on the POS.\nNeeds: set redeemedPhone to a prep shopper at the lane's merchant who has already redeemed the coupon item {{item}} triggers. Not approved until that shopper exists.",
+  "createdAt": "2026-12-08T12:00:00.000Z",
+  "updatedAt": "2026-12-08T12:00:00.000Z",
+  "approved": false,
+  "regression": false,
+  "variables": [
+    {
+      "name": "redeemedPhone",
+      "value": ""
+    },
+    {
+      "name": "item",
+      "value": "10003"
+    },
+    {
+      "name": "roundUpCode",
+      "value": "111160"
+    },
+    {
+      "name": "cashX",
+      "value": "1150"
+    },
+    {
+      "name": "cashY",
+      "value": "780"
+    },
+    {
+      "name": "finalizeX",
+      "value": "1150"
+    },
+    {
+      "name": "finalizeY",
+      "value": "840"
+    },
+    {
+      "name": "guacUser",
+      "value": "user"
+    },
+    {
+      "name": "guacPass",
+      "value": "user",
+      "secret": true
+    }
+  ],
+  "screens": [
+    {
+      "name": "Encor v14 (open the POS)",
+      "includeFlow": "encor-v14",
+      "steps": []
+    },
+    {
+      "name": "POS - Scan Item",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{item}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-item-scanned"
+        }
+      ]
+    },
+    {
+      "name": "NTR - Join & save",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Join & save",
+          "timeout": 30000
+        },
+        {
+          "type": "screenshot",
+          "name": "anonymous-missed-coupon"
+        },
+        {
+          "type": "tapText",
+          "value": "Join & save",
+          "wait": 1500
+        },
+        {
+          "type": "enterNumber",
+          "value": "{{redeemedPhone}}"
+        },
+        {
+          "type": "tapText",
+          "value": "OK"
+        }
+      ]
+    },
+    {
+      "name": "Privacy Agreement",
+      "includeFlow": "privacy-agreement-if-shown",
+      "steps": []
+    },
+    {
+      "name": "NTR - Coupon Already Redeemed",
+      "target": "ntr",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "waitForText",
+          "value": "Coupon already redeemed",
+          "timeout": 30000
+        },
+        {
+          "type": "assertVisible",
+          "value": "already redeemed this coupon"
+        },
+        {
+          "type": "screenshot",
+          "name": "coupon-already-redeemed"
+        },
+        {
+          "type": "tapId",
+          "value": "com.appcard.androidterminal:id/view_status_button_info",
+          "wait": 1500
+        },
+        {
+          "type": "waitForText",
+          "value": "This reward was redeemed at",
+          "timeout": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "redeemed-where-and-when"
+        },
+        {
+          "type": "tapIfPresent",
+          "by": "id",
+          "value": "com.appcard.androidterminal:id/view_status_button_close",
+          "wait": 1500
+        },
+        {
+          "type": "tapIfPresent",
+          "value": "Close"
+        },
+        {
+          "type": "wait",
+          "ms": 2000
+        },
+        {
+          "type": "assertNotVisible",
+          "value": "Coupon already redeemed"
+        },
+        {
+          "type": "screenshot",
+          "name": "popup-closed"
+        }
+      ]
+    },
+    {
+      "name": "POS - Continue",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-after-enter"
+        }
+      ]
+    },
+    {
+      "name": "POS - Round Up Code",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "inputText",
+          "value": "{{roundUpCode}}"
+        },
+        {
+          "type": "pressKey",
+          "key": "enter",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-round-up"
+        }
+      ]
+    },
+    {
+      "name": "POS - Cash and Finalize Sale",
+      "target": "web",
+      "wait": {
+        "type": "none"
+      },
+      "steps": [
+        {
+          "type": "tap",
+          "x": "{{cashX}}",
+          "y": "{{cashY}}",
+          "wait": 3000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-cash"
+        },
+        {
+          "type": "tap",
+          "x": "{{finalizeX}}",
+          "y": "{{finalizeY}}",
+          "wait": 5000
+        },
+        {
+          "type": "screenshot",
+          "name": "pos-sale-finalized"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "type": "inputText",
+      "value": "{{item}}",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-item-scanned",
+      "screen": "POS - Scan Item"
+    },
+    {
+      "type": "waitForText",
+      "value": "Join & save",
+      "timeout": 30000,
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "screenshot",
+      "name": "anonymous-missed-coupon",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "tapText",
+      "value": "Join & save",
+      "wait": 1500,
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "enterNumber",
+      "value": "{{redeemedPhone}}",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "tapText",
+      "value": "OK",
+      "screen": "NTR - Join & save"
+    },
+    {
+      "type": "waitForText",
+      "value": "Coupon already redeemed",
+      "timeout": 30000,
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "assertVisible",
+      "value": "already redeemed this coupon",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "screenshot",
+      "name": "coupon-already-redeemed",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "tapId",
+      "value": "com.appcard.androidterminal:id/view_status_button_info",
+      "wait": 1500,
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "waitForText",
+      "value": "This reward was redeemed at",
+      "timeout": 5000,
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "screenshot",
+      "name": "redeemed-where-and-when",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "tapIfPresent",
+      "by": "id",
+      "value": "com.appcard.androidterminal:id/view_status_button_close",
+      "wait": 1500,
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "tapIfPresent",
+      "value": "Close",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "wait",
+      "ms": 2000,
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "assertNotVisible",
+      "value": "Coupon already redeemed",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "screenshot",
+      "name": "popup-closed",
+      "screen": "NTR - Coupon Already Redeemed"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-after-enter",
+      "screen": "POS - Continue"
+    },
+    {
+      "type": "inputText",
+      "value": "{{roundUpCode}}",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "pressKey",
+      "key": "enter",
+      "wait": 3000,
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-round-up",
+      "screen": "POS - Round Up Code"
+    },
+    {
+      "type": "tap",
+      "x": "{{cashX}}",
+      "y": "{{cashY}}",
+      "wait": 3000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-cash",
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "tap",
+      "x": "{{finalizeX}}",
+      "y": "{{finalizeY}}",
+      "wait": 5000,
+      "screen": "POS - Cash and Finalize Sale"
+    },
+    {
+      "type": "screenshot",
+      "name": "pos-sale-finalized",
+      "screen": "POS - Cash and Finalize Sale"
+    }
+  ]
+}
